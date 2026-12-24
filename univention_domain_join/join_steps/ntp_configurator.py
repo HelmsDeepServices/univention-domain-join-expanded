@@ -6,6 +6,7 @@ import logging
 import os
 import re
 import shutil
+import socket
 import subprocess
 import time
 from shutil import copyfile
@@ -107,6 +108,27 @@ def _wait_for(predicate: Callable[[], bool], timeout: int, interval: float = 1.0
             return True
         time.sleep(interval)
     return predicate()
+
+
+def ntp_server_responds(host: str, timeout: float = 3.0, port: int = 123) -> bool:
+    # Send a minimal NTP client request (48 bytes, first byte 0x1B) and wait
+    # for a reply, to verify the server is reachable on UDP/123.
+    request = b'\x1b' + b'\x00' * 47
+    try:
+        addresses = socket.getaddrinfo(host, port, socket.AF_UNSPEC, socket.SOCK_DGRAM)
+    except (socket.gaierror, UnicodeError):
+        return False
+    for family, socktype, proto, _canonname, sockaddr in addresses:
+        try:
+            with socket.socket(family, socktype, proto) as sock:
+                sock.settimeout(timeout)
+                sock.sendto(request, sockaddr)
+                data, _ = sock.recvfrom(48)
+                if len(data) >= 48:
+                    return True
+        except (socket.timeout, OSError):
+            continue
+    return False
 
 
 def _atomic_write(path: str, content: str) -> None:
@@ -250,28 +272,24 @@ class ChronyConfigurator(BaseNtpConfigurator):
         userinfo_logger.info('Writing chrony configuration in %s' % (path,))
         _write_managed_block(path, [server_line])
 
-    def _is_synchronized(self) -> bool:
-        process = _run(['chronyc', '-n', 'tracking'], check=False)
+    def _selected_target(self, dc_ip: str) -> bool:
+        # `chronyc -n sources` prints one line per source; the currently
+        # selected source is marked with a leading '^*'.
+        process = _run(['chronyc', '-n', 'sources'], check=False)
         if process.returncode != 0 or not process.stdout:
             return False
-        reference = ''
-        leap_status = ''
         for line in process.stdout.decode('utf-8', 'replace').splitlines():
-            lowered = line.lower()
-            if lowered.startswith('reference id'):
-                reference = line.split(':', 1)[1].strip()
-            elif lowered.startswith('leap status'):
-                leap_status = line.split(':', 1)[1].strip()
-        reference_id = reference.split()[0] if reference else ''
-        return reference_id not in ('', '00000000', '0.0.0.0') and leap_status.lower() == 'normal'
+            if line.startswith('^*') and dc_ip in line:
+                return True
+        return False
 
     def sync_now(self, dc_ip: str) -> None:
         _restart_service(self.services)
         _run(['chronyc', 'makestep'], check=False)
-        _wait_for(self._is_synchronized, timeout=30)
-        if not self._is_synchronized():
+        _wait_for(lambda: self._selected_target(dc_ip), timeout=30)
+        if not self._selected_target(dc_ip):
             raise NtpConfigurationException(
-                'chrony was configured to use %s, but the clock could not be confirmed as synchronized. '
+                'chrony was configured to use %s, but it is not the selected time source. '
                 'Please make sure the DC is reachable on UDP port 123 or use --no-ntp-update.' % (dc_ip,)
             )
 
@@ -298,6 +316,16 @@ class NtpdConfigurator(BaseNtpConfigurator):
         userinfo_logger.info('Writing %s configuration in %s' % (self.name, path))
         _write_managed_block(path, ['server %s iburst prefer' % (dc_ip,)])
 
+    def _selected_target(self, dc_ip: str) -> bool:
+        # `ntpq -n -p` prints peers; the system peer is marked with a leading '*'.
+        process = _run(['ntpq', '-n', '-p'], check=False)
+        if process.returncode != 0 or not process.stdout:
+            return False
+        for line in process.stdout.decode('utf-8', 'replace').splitlines():
+            if line.startswith('*') and dc_ip in line:
+                return True
+        return False
+
     def sync_now(self, dc_ip: str) -> None:
         service = _find_unit(self.services)
         if service is not None:
@@ -307,6 +335,12 @@ class NtpdConfigurator(BaseNtpConfigurator):
             _run(['systemctl', 'start', service])
         else:
             _restart_service(self.services)
+        _wait_for(lambda: self._selected_target(dc_ip), timeout=30)
+        if not self._selected_target(dc_ip):
+            raise NtpConfigurationException(
+                '%s was configured to use %s, but it is not the selected time source. '
+                'Please make sure the DC is reachable on UDP port 123 or use --no-ntp-update.' % (self.name, dc_ip)
+            )
 
 
 class TimesyncdConfigurator(BaseNtpConfigurator):
@@ -361,22 +395,24 @@ class TimesyncdConfigurator(BaseNtpConfigurator):
         userinfo_logger.info('Writing systemd-timesyncd drop-in %s' % (self.dropin,))
         _atomic_write(self.dropin, '\n'.join(lines) + '\n')
 
-    def _is_synchronized(self) -> bool:
-        if _command_exists('timedatectl'):
-            process = _run(['timedatectl', 'show', '-p', 'NTPSynchronized', '--value'], check=False)
-            if process.returncode == 0 and process.stdout:
-                return process.stdout.decode('utf-8', 'replace').strip() == 'yes'
-            process = _run(['timedatectl', 'status'], check=False)
-            if process.returncode == 0 and process.stdout:
-                return 'System clock synchronized: yes' in process.stdout.decode('utf-8', 'replace')
+    def _selected_target(self, dc_ip: str) -> bool:
+        if not _command_exists('timedatectl'):
+            return False
+        process = _run(['timedatectl', 'show-timesync', '--property=ServerAddress'], check=False)
+        if process.returncode != 0 or not process.stdout:
+            return False
+        output = process.stdout.decode('utf-8', 'replace')
+        for line in output.splitlines():
+            if line.startswith('ServerAddress=') and line.split('=', 1)[1].strip() == dc_ip:
+                return True
         return False
 
     def sync_now(self, dc_ip: str) -> None:
         _restart_service(self.services)
-        _wait_for(self._is_synchronized, timeout=30)
-        if not self._is_synchronized():
+        _wait_for(lambda: self._selected_target(dc_ip), timeout=40)
+        if not self._selected_target(dc_ip):
             raise NtpConfigurationException(
-                'systemd-timesyncd was configured to use %s, but the clock could not be confirmed as synchronized. '
+                'systemd-timesyncd was configured to use %s, but it is not the selected time source. '
                 'Please make sure the DC is reachable on UDP port 123 or use --no-ntp-update.' % (dc_ip,)
             )
 
@@ -438,6 +474,12 @@ class NtpConfigurator(object):
             )
             _synchronize_time_with_ntpdate(dc_ip)
             return
+        if not ntp_server_responds(dc_ip):
+            raise NtpConfigurationException(
+                'The NTP server %s does not respond on UDP port 123, so time synchronization '
+                'cannot be configured. Please make sure the DC is reachable on UDP port 123 or '
+                'use --no-ntp-update.' % (dc_ip,)
+            )
         userinfo_logger.info(
             'Configuring %s to use the UCS DC (%s) as the preferred NTP server.' % (configurator.name, dc_ip)
         )
