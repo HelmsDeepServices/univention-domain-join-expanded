@@ -4,9 +4,9 @@
 
 import logging
 import os
-import subprocess
 from shutil import copyfile
 
+from univention_domain_join.join_steps.ntp_configurator import NtpConfigurator
 from univention_domain_join.utils.general import execute_as_root
 
 userinfo_logger = logging.getLogger('userinfo')
@@ -32,8 +32,7 @@ class KerberosConfigurator(ConflictChecker):
 
     def configure_kerberos(self, kerberos_realm: str, ldap_master: str, ldap_server_name: str, is_samba_dc: bool, dc_ip: str, no_ntp_update: bool) -> None:
         self.write_config_file(kerberos_realm, ldap_master, ldap_server_name, is_samba_dc)
-        if not no_ntp_update:
-            self.synchronize_time_with_master(dc_ip)
+        NtpConfigurator().configure_time_sync(dc_ip, no_ntp_update)
 
     @execute_as_root
     def write_config_file(self, kerberos_realm: str, ldap_master: str, ldap_server_name: str, is_samba_dc: bool) -> None:
@@ -67,11 +66,3 @@ class KerberosConfigurator(ConflictChecker):
             }
         with open('/etc/krb5.conf', 'w') as conf_file:
             conf_file.write(config)
-
-    @execute_as_root
-    def synchronize_time_with_master(self, dc_ip: str) -> None:
-        userinfo_logger.info('Synchronizing time with the DC')
-        subprocess.check_output(
-            ['ntpdate', '-b', '-u', '-t', '5', dc_ip],
-            stderr=subprocess.STDOUT
-        )

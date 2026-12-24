@@ -1,0 +1,448 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2017-2025 Univention GmbH
+# SPDX-License-Identifier: AGPL-3.0-only
+
+import logging
+import os
+import re
+import shutil
+import subprocess
+import time
+from shutil import copyfile
+from typing import Callable, List, Optional, Tuple
+
+from univention_domain_join.utils.general import execute_as_root
+
+userinfo_logger = logging.getLogger('userinfo')
+debug_logger = logging.getLogger('debugging')
+
+BEGIN_MARKER = '# BEGIN UCS NTP managed by univention-domain-join'
+END_MARKER = '# END UCS NTP managed by univention-domain-join'
+
+
+class NtpConfigurationException(Exception):
+    pass
+
+
+def _command_exists(name: str) -> bool:
+    return shutil.which(name) is not None
+
+
+def _run(command: List[str], check: bool = True, timeout: Optional[int] = None) -> subprocess.CompletedProcess:
+    debug_logger.debug('Running %r', command)
+    try:
+        process = subprocess.run(
+            command,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=timeout,
+        )
+    except FileNotFoundError:
+        raise NtpConfigurationException('The command %r could not be found.' % (command[0],))
+    except subprocess.TimeoutExpired:
+        raise NtpConfigurationException('The command %r timed out.' % (' '.join(command),))
+    output = process.stdout.decode('utf-8', 'replace') if process.stdout else ''
+    debug_logger.debug('%r returned %d: %s', command, process.returncode, output)
+    if check and process.returncode != 0:
+        raise NtpConfigurationException(
+            'The command %r failed: %s' % (' '.join(command), output.strip())
+        )
+    return process
+
+
+def _service_is_active(service: str) -> bool:
+    if not _command_exists('systemctl'):
+        return False
+    try:
+        process = subprocess.run(
+            ['systemctl', 'is-active', '--quiet', service],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    except (FileNotFoundError, OSError):
+        return False
+    return process.returncode == 0
+
+
+def _unit_exists(service: str) -> bool:
+    if not _command_exists('systemctl'):
+        return False
+    try:
+        process = subprocess.run(
+            ['systemctl', 'cat', '%s.service' % (service,)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    except (FileNotFoundError, OSError):
+        return False
+    return process.returncode == 0
+
+
+def _find_unit(services: Tuple[str, ...]) -> Optional[str]:
+    for service in services:
+        if _unit_exists(service):
+            return service
+    return None
+
+
+def _restart_service(services: Tuple[str, ...]) -> str:
+    service = _find_unit(services)
+    if service is not None:
+        _run(['systemctl', 'restart', service])
+        return service
+    if _command_exists('service'):
+        for name in services:
+            process = _run(['service', name, 'restart'], check=False)
+            if process.returncode == 0:
+                return name
+    raise NtpConfigurationException(
+        'None of the time synchronization services %s could be restarted.' % (', '.join(services),)
+    )
+
+
+def _wait_for(predicate: Callable[[], bool], timeout: int, interval: float = 1.0) -> bool:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if predicate():
+            return True
+        time.sleep(interval)
+    return predicate()
+
+
+def _atomic_write(path: str, content: str) -> None:
+    directory = os.path.dirname(path)
+    if directory and not os.path.isdir(directory):
+        os.makedirs(directory, exist_ok=True)
+    temporary_path = '%s.ucs-tmp' % (path,)
+    with open(temporary_path, 'w') as temporary_file:
+        temporary_file.write(content)
+    os.replace(temporary_path, path)
+
+
+def _write_managed_block(path: str, lines: List[str]) -> None:
+    block = '%s\n%s\n%s\n' % (BEGIN_MARKER, '\n'.join(lines), END_MARKER)
+    content = ''
+    if os.path.isfile(path):
+        with open(path) as config_file:
+            content = config_file.read()
+    pattern = re.compile(
+        r'%s\n.*?%s\n?' % (re.escape(BEGIN_MARKER), re.escape(END_MARKER)),
+        re.DOTALL,
+    )
+    if pattern.search(content):
+        new_content = pattern.sub(block, content)
+    else:
+        if content and not content.endswith('\n'):
+            content += '\n'
+        if content:
+            content += '\n'
+        new_content = content + block
+    _atomic_write(path, new_content)
+
+
+def _backup_files(backup_dir: str, files: List[str]) -> None:
+    for path in files:
+        if os.path.isfile(path):
+            destination = os.path.join(backup_dir, path.lstrip('/'))
+            os.makedirs(os.path.dirname(destination), exist_ok=True)
+            copyfile(path, destination)
+
+
+def _synchronize_time_with_ntpdate(dc_ip: str) -> None:
+    if not _command_exists('ntpdate'):
+        userinfo_logger.warning(
+            'ntpdate is not installed, skipping the one-time time synchronization with the DC.'
+        )
+        return
+    process = _run(['ntpdate', '-b', '-u', '-t', '5', dc_ip], check=False)
+    if process.returncode != 0:
+        output = process.stdout.decode('utf-8', 'replace').strip() if process.stdout else ''
+        userinfo_logger.warning(
+            'The one-time time synchronization with %s via ntpdate failed: %s' % (dc_ip, output)
+        )
+
+
+class BaseNtpConfigurator(object):
+    name = ''
+    services: Tuple[str, ...] = ()
+    binaries: Tuple[str, ...] = ()
+
+    def config_path(self) -> Optional[str]:
+        raise NotImplementedError()
+
+    def has_config_file(self) -> bool:
+        path = self.config_path()
+        return bool(path) and os.path.isfile(path)
+
+    def files_to_backup(self) -> List[str]:
+        path = self.config_path()
+        return [path] if path and os.path.isfile(path) else []
+
+    def is_installed(self) -> bool:
+        return any(_command_exists(binary) for binary in self.binaries) or self.has_config_file()
+
+    def is_active(self) -> bool:
+        return any(_service_is_active(service) for service in self.services)
+
+    def backup(self, backup_dir: str) -> None:
+        _backup_files(backup_dir, self.files_to_backup())
+
+    def write_config(self, dc_ip: str) -> None:
+        raise NotImplementedError()
+
+    def sync_now(self, dc_ip: str) -> None:
+        raise NotImplementedError()
+
+
+class ChronyConfigurator(BaseNtpConfigurator):
+    name = 'chrony'
+    services = ('chrony', 'chronyd')
+    binaries = ('chronyd', 'chronyc')
+    candidate_configs = ('/etc/chrony/chrony.conf', '/etc/chrony.conf')
+
+    def _existing_config(self) -> Optional[str]:
+        for path in self.candidate_configs:
+            if os.path.isfile(path):
+                return path
+        return None
+
+    def config_path(self) -> str:
+        existing = self._existing_config()
+        if existing:
+            return existing
+        if os.path.isdir('/etc/chrony'):
+            return '/etc/chrony/chrony.conf'
+        return '/etc/chrony.conf'
+
+    def _find_dropin(self) -> Optional[str]:
+        config = self._existing_config()
+        if not config:
+            return None
+        with open(config) as config_file:
+            for line in config_file:
+                stripped = line.strip()
+                if not stripped or stripped.startswith('#'):
+                    continue
+                match = re.match(r'^(sourcedir|confdir)\s+(\S+)', stripped)
+                if match:
+                    directory = match.group(2)
+                    if not directory.startswith('/etc/'):
+                        continue
+                    extension = '.sources' if match.group(1) == 'sourcedir' else '.conf'
+                    return os.path.join(directory, '90-ucs-ntp%s' % (extension,))
+        return None
+
+    def files_to_backup(self) -> List[str]:
+        files = [path for path in self.candidate_configs if os.path.isfile(path)]
+        dropin = self._find_dropin()
+        if dropin and os.path.isfile(dropin):
+            files.append(dropin)
+        return files
+
+    def write_config(self, dc_ip: str) -> None:
+        server_line = 'server %s iburst prefer' % (dc_ip,)
+        dropin = self._find_dropin()
+        if dropin:
+            userinfo_logger.info('Writing chrony source drop-in %s' % (dropin,))
+            _atomic_write(dropin, '%s\n%s\n%s\n' % (BEGIN_MARKER, server_line, END_MARKER))
+            return
+        path = self.config_path()
+        userinfo_logger.info('Writing chrony configuration in %s' % (path,))
+        _write_managed_block(path, [server_line])
+
+    def _is_synchronized(self) -> bool:
+        process = _run(['chronyc', '-n', 'tracking'], check=False)
+        if process.returncode != 0 or not process.stdout:
+            return False
+        reference = ''
+        leap_status = ''
+        for line in process.stdout.decode('utf-8', 'replace').splitlines():
+            lowered = line.lower()
+            if lowered.startswith('reference id'):
+                reference = line.split(':', 1)[1].strip()
+            elif lowered.startswith('leap status'):
+                leap_status = line.split(':', 1)[1].strip()
+        reference_id = reference.split()[0] if reference else ''
+        return reference_id not in ('', '00000000', '0.0.0.0') and leap_status.lower() == 'normal'
+
+    def sync_now(self, dc_ip: str) -> None:
+        _restart_service(self.services)
+        _run(['chronyc', 'makestep'], check=False)
+        _wait_for(self._is_synchronized, timeout=30)
+        if not self._is_synchronized():
+            raise NtpConfigurationException(
+                'chrony was configured to use %s, but the clock could not be confirmed as synchronized. '
+                'Please make sure the DC is reachable on UDP port 123 or use --no-ntp-update.' % (dc_ip,)
+            )
+
+
+class NtpdConfigurator(BaseNtpConfigurator):
+    name = 'ntpd'
+    binaries = ('ntpd',)
+    services = ('ntp', 'ntpd')
+
+    def __init__(self) -> None:
+        if os.path.isfile('/etc/ntpsec/ntp.conf'):
+            self.name = 'ntpsec'
+            self._config = '/etc/ntpsec/ntp.conf'
+            self.services = ('ntpsec',)
+        else:
+            self._config = '/etc/ntp.conf'
+            self.services = ('ntp', 'ntpd', 'ntpsec')
+
+    def config_path(self) -> str:
+        return self._config
+
+    def write_config(self, dc_ip: str) -> None:
+        path = self.config_path()
+        userinfo_logger.info('Writing %s configuration in %s' % (self.name, path))
+        _write_managed_block(path, ['server %s iburst prefer' % (dc_ip,)])
+
+    def sync_now(self, dc_ip: str) -> None:
+        service = _find_unit(self.services)
+        if service is not None:
+            _run(['systemctl', 'stop', service], check=False)
+        _run(['ntpd', '-gq', '-c', self.config_path()], timeout=60)
+        if service is not None:
+            _run(['systemctl', 'start', service])
+        else:
+            _restart_service(self.services)
+
+
+class TimesyncdConfigurator(BaseNtpConfigurator):
+    name = 'systemd-timesyncd'
+    services = ('systemd-timesyncd',)
+    binaries = ('systemd-timesyncd',)
+    main_config = '/etc/systemd/timesyncd.conf'
+    dropin = '/etc/systemd/timesyncd.conf.d/50-ucs-ntp.conf'
+
+    def config_path(self) -> str:
+        return self.main_config
+
+    def files_to_backup(self) -> List[str]:
+        files = []
+        if os.path.isfile(self.main_config):
+            files.append(self.main_config)
+        if os.path.isfile(self.dropin):
+            files.append(self.dropin)
+        return files
+
+    def is_installed(self) -> bool:
+        if os.path.isfile(self.main_config):
+            return True
+        if os.path.isfile('/lib/systemd/system/systemd-timesyncd.service'):
+            return True
+        if os.path.isfile('/usr/lib/systemd/system/systemd-timesyncd.service'):
+            return True
+        return _command_exists('timedatectl') and _unit_exists('systemd-timesyncd')
+
+    def _existing_servers(self) -> Tuple[List[str], List[str]]:
+        ntp_servers: List[str] = []
+        fallback_servers: List[str] = []
+        if os.path.isfile(self.main_config):
+            with open(self.main_config) as config_file:
+                for line in config_file:
+                    stripped = line.strip()
+                    if not stripped or stripped.startswith('#') or '=' not in stripped:
+                        continue
+                    key, value = stripped.split('=', 1)
+                    if key.strip() == 'NTP':
+                        ntp_servers = value.split()
+                    elif key.strip() == 'FallbackNTP':
+                        fallback_servers = value.split()
+        return ntp_servers, fallback_servers
+
+    def write_config(self, dc_ip: str) -> None:
+        ntp_servers, fallback_servers = self._existing_servers()
+        servers = [dc_ip] + [server for server in ntp_servers if server != dc_ip]
+        lines = ['[Time]', 'NTP=%s' % (' '.join(servers),)]
+        if fallback_servers:
+            lines.append('FallbackNTP=%s' % (' '.join(fallback_servers),))
+        userinfo_logger.info('Writing systemd-timesyncd drop-in %s' % (self.dropin,))
+        _atomic_write(self.dropin, '\n'.join(lines) + '\n')
+
+    def _is_synchronized(self) -> bool:
+        if _command_exists('timedatectl'):
+            process = _run(['timedatectl', 'show', '-p', 'NTPSynchronized', '--value'], check=False)
+            if process.returncode == 0 and process.stdout:
+                return process.stdout.decode('utf-8', 'replace').strip() == 'yes'
+            process = _run(['timedatectl', 'status'], check=False)
+            if process.returncode == 0 and process.stdout:
+                return 'System clock synchronized: yes' in process.stdout.decode('utf-8', 'replace')
+        return False
+
+    def sync_now(self, dc_ip: str) -> None:
+        _restart_service(self.services)
+        _wait_for(self._is_synchronized, timeout=30)
+        if not self._is_synchronized():
+            raise NtpConfigurationException(
+                'systemd-timesyncd was configured to use %s, but the clock could not be confirmed as synchronized. '
+                'Please make sure the DC is reachable on UDP port 123 or use --no-ntp-update.' % (dc_ip,)
+            )
+
+
+def detect_ntp_configurator() -> Optional[BaseNtpConfigurator]:
+    candidates: List[BaseNtpConfigurator] = [
+        ChronyConfigurator(),
+        NtpdConfigurator(),
+        TimesyncdConfigurator(),
+    ]
+    active = [candidate for candidate in candidates if candidate.is_active()]
+    if len(active) > 1:
+        userinfo_logger.warning(
+            'Multiple time synchronization services are active (%s). Using %s.'
+            % (', '.join(candidate.name for candidate in active), active[0].name)
+        )
+    if active:
+        return active[0]
+    installed = [candidate for candidate in candidates if candidate.is_installed()]
+    if installed:
+        return installed[0]
+    return None
+
+
+class NtpConfigurator(object):
+    def __init__(self) -> None:
+        self._configurator: Optional[BaseNtpConfigurator] = None
+        self._detected = False
+
+    def _get(self) -> Optional[BaseNtpConfigurator]:
+        if not self._detected:
+            self._configurator = detect_ntp_configurator()
+            self._detected = True
+            if self._configurator is not None:
+                userinfo_logger.info(
+                    'Detected time synchronization service: %s' % (self._configurator.name,)
+                )
+            else:
+                userinfo_logger.warning(
+                    'No supported time synchronization service (chrony, ntpd, ntpsec or systemd-timesyncd) '
+                    'was detected.'
+                )
+        return self._configurator
+
+    @execute_as_root
+    def backup(self, backup_dir: str) -> None:
+        configurator = self._get()
+        if configurator is not None:
+            configurator.backup(backup_dir)
+
+    @execute_as_root
+    def configure_time_sync(self, dc_ip: str, no_ntp_update: bool) -> None:
+        if no_ntp_update:
+            return
+        configurator = self._get()
+        if configurator is None:
+            userinfo_logger.warning(
+                'Falling back to a one-time time synchronization with the DC via ntpdate.'
+            )
+            _synchronize_time_with_ntpdate(dc_ip)
+            return
+        userinfo_logger.info(
+            'Configuring %s to use the UCS DC (%s) as the preferred NTP server.' % (configurator.name, dc_ip)
+        )
+        configurator.write_config(dc_ip)
+        configurator.sync_now(dc_ip)
+        userinfo_logger.info(
+            'Time synchronization with the DC (%s) via %s is configured.' % (dc_ip, configurator.name)
+        )

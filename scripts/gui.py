@@ -443,7 +443,7 @@ class JoinThread(QThread):
             ucr_variables = self.get_ucr_variables_from_dc()
             if not ucr_variables:
                 raise DomainJoinException()
-            return distribution_join_module.Joiner(ucr_variables, self.admin_username, self.admin_pw, self.dc_ip, False, self.force_ucs_dns)
+            return distribution_join_module.Joiner(ucr_variables, self.admin_username, self.admin_pw, self.dc_ip, False, False, False, '', self.force_ucs_dns, False)
         except ImportError:
             getLogger("userinfo").critical('The used distribution "%s" is not supported.' % (distribution,))
             raise DistributionException()

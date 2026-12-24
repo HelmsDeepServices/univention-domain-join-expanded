@@ -13,6 +13,7 @@ from univention_domain_join.join_steps.dns_configurator import DnsConfigurator
 from univention_domain_join.join_steps.kerberos_configurator import KerberosConfigurator
 from univention_domain_join.join_steps.ldap_configurator import LdapConfigurator
 from univention_domain_join.join_steps.login_manager_configurator import LoginManagerConfigurator
+from univention_domain_join.join_steps.ntp_configurator import NtpConfigurator
 from univention_domain_join.join_steps.pam_configurator import PamConfigurator
 from univention_domain_join.join_steps.ssh_configurator import SshConfigurator
 from univention_domain_join.join_steps.sssd_configurator import SssdConfigurator
@@ -74,6 +75,8 @@ class Joiner(AbstractJoiner):
         if self.config_sudo:
             SssdConfigurator().backup_nsswitch(backup_dir)
         KerberosConfigurator().backup(backup_dir)
+        if not self.no_ntp_update:
+            NtpConfigurator().backup(backup_dir)
         userinfo_logger.info('Created a backup of all configuration files, that will be modified at \'%s\'.' % backup_dir)
 
     @execute_as_root
