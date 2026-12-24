@@ -27,7 +27,6 @@ It will perform the following steps for you:
   
 Univention Domain Join Extended supports the following Linux distributions:
 
-<<<<<<< HEAD
 - `ubuntu2604`
   - Ubuntu 26.04 LTS („Resolute Raccoon")
   - Ubuntu 26.04 LTS LXC (Proxmox)
@@ -35,15 +34,6 @@ Univention Domain Join Extended supports the following Linux distributions:
   - Ubuntu 24.04 LTS („Noble Numbat")
   - Ubuntu 24.04 LTS LXC (Proxmox)
 - `ubuntu2204`
-=======
-Univention Domain Join supports the following Linux distributions:
-
-- `ubuntu26.04`
-  - Ubuntu 26.04 LTS ("Resolute Raccoon")
-- `ubuntu24.04`
-  - Ubuntu 24.04 LTS ("Noble Numbat")
-- `ubuntu22.04`
->>>>>>> upstream/ubuntu26.04
   - Ubuntu 22.04 LTS („Jammy Jellyfish“)
   - Ubuntu 22.04 LTS LXC (Proxmox)
   - Linux Mint 21 („Vanessa“)
