@@ -155,10 +155,18 @@ class SssdConfigurator(ConflictChecker):
                 if 'sss' in line:
                     userinfo_logger.info('sudoers already configured to use sss in nsswitch.conf')
                     sudoers_configured = True
-                    new_lines.append(line)  # Keep the existing line
+                    # Ensure files is first
+                    if 'files' not in line:
+                        new_line = 'sudoers: files sss\n'
+                        new_lines.append(new_line)
+                    else:
+                        new_lines.append(line)  # Keep the existing line
                 else:
-                    # Add sss to the line
-                    new_line = line.rstrip() + ' sss\n'
+                    # Add sss to the line, ensuring files is first
+                    if 'files' in line:
+                        new_line = line.rstrip() + ' sss\n'
+                    else:
+                        new_line = 'sudoers: files sss\n'
                     new_lines.append(new_line)
                     sudoers_configured = True
             else:
