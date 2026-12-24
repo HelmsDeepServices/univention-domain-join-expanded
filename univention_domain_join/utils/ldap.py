@@ -2,11 +2,10 @@
 # SPDX-FileCopyrightText: 2017-2025 Univention GmbH
 # SPDX-License-Identifier: AGPL-3.0-only
 
+import socket
 import subprocess
 from logging import getLogger
 from typing import Tuple
-
-from ldap.filter import filter_format
 
 from univention_domain_join.utils.general import ssh
 
@@ -30,8 +29,28 @@ def cleanup_authentication(dc_ip: str, admin_username: str, admin_pw: str) -> No
         log.debug("%r returned %d: %s", cmd, ssh_process.returncode, stderr.decode())
 
 
+def resolve_ip_addresses(host: str) -> Tuple[str, ...]:
+    # aRecord LDAP attributes hold IP addresses, so a hostname given as dc_ip
+    # has to be resolved first. Fall back to the raw value if resolution fails.
+    addresses = []
+    try:
+        for info in socket.getaddrinfo(host, None, socket.AF_UNSPEC, socket.SOCK_STREAM):
+            address = info[4][0]
+            if address not in addresses:
+                addresses.append(address)
+    except (socket.gaierror, UnicodeError):
+        pass
+    if not addresses:
+        addresses.append(host)
+    return tuple(addresses)
+
+
 def is_samba_dc(admin_username: str, admin_pw: str, dc_ip: str, admin_dn: str) -> bool:
-    cmd = ['ldapsearch', '-QLLL', filter_format('(&(aRecord=%s)(univentionService=Samba 4))', [dc_ip]), '1.1']
+    addresses = resolve_ip_addresses(dc_ip)
+    address_filter = ''.join('(aRecord=%s)' % (address,) for address in addresses)
+    if len(addresses) > 1:
+        address_filter = '(|%s)' % (address_filter,)
+    cmd = ['ldapsearch', '-QLLL', '(&%s(univentionService=Samba 4))' % (address_filter,), '1.1']
     ssh_process = ssh(admin_username, admin_pw, dc_ip, cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     stdout, stderr = ssh_process.communicate()
     if ssh_process.returncode or stderr:

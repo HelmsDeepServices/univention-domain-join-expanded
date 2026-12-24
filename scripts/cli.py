@@ -114,7 +114,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument('--config-sudo', action='store_true', help='Configure sudo to use LDAP for sudoers rules (similar to cool-solutions/univention-sudo-ldap-host, compatibility with sudo-rules created with cool-solutions/univention-sudo-ldap-server)')
     parser.add_argument('--login-filter', help='LDAP filter to restrict which users/groups can log in (e.g., "(memberOf=cn=allowed_group,cn=groups,dc=example,dc=com)"). Configures ldap_access_filter in SSSD.')
     parser.add_argument('--domain', help='Domain name. Can be left out if the domain is configured for this system')
-    parser.add_argument('--dc-ip', help='IP address of the UCS domain controller to join to. Can be used if --domain does not work. If unsure, use the IP of the UCS Master', metavar="IP")
+    parser.add_argument('--dc-ip', help='IP address or hostname of the UCS domain controller to join to. Can be used if --domain does not work. If unsure, use the IP of the UCS Master', metavar="IP")
     parser.add_argument('--force-ucs-dns', action='store_true', help='Change the system\'s DNS settings and set the UCS DC as DNS nameserver (default is to use the standard network settings, but make sure the your system can resolve the hostname of the UCS DC and the UCS master system)')
     parser.add_argument('--no-ntp-update', action='store_true', help='Do not synchronize time with the DC via ntp')
     parser.add_argument("--logfile", "-L", help="Path to log file %(default)s", metavar="FILE", default="/var/log/univention/domain-join-cli.log")

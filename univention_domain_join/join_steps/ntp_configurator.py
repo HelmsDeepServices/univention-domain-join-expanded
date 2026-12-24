@@ -131,6 +131,31 @@ def ntp_server_responds(host: str, timeout: float = 3.0, port: int = 123) -> boo
     return False
 
 
+def _target_addresses(host: str) -> List[str]:
+    # The daemon status commands print IP addresses (`-n`), so compare against
+    # the resolved addresses of the configured server. This makes verification
+    # work whether the user passed an IP address or a hostname.
+    addresses = [host]
+    try:
+        for info in socket.getaddrinfo(host, None, socket.AF_UNSPEC, socket.SOCK_DGRAM):
+            address = info[4][0]
+            if address not in addresses:
+                addresses.append(address)
+    except (socket.gaierror, UnicodeError):
+        pass
+    return addresses
+
+
+_STATUS_CHARS = '^=#*+-x~?.o '
+
+
+def _line_matches_target(line: str, targets: List[str]) -> bool:
+    for token in line.split():
+        if token in targets or token.lstrip(_STATUS_CHARS) in targets:
+            return True
+    return False
+
+
 def _atomic_write(path: str, content: str) -> None:
     directory = os.path.dirname(path)
     if directory and not os.path.isdir(directory):
@@ -275,11 +300,12 @@ class ChronyConfigurator(BaseNtpConfigurator):
     def _selected_target(self, dc_ip: str) -> bool:
         # `chronyc -n sources` prints one line per source; the currently
         # selected source is marked with a leading '^*'.
+        targets = _target_addresses(dc_ip)
         process = _run(['chronyc', '-n', 'sources'], check=False)
         if process.returncode != 0 or not process.stdout:
             return False
         for line in process.stdout.decode('utf-8', 'replace').splitlines():
-            if line.startswith('^*') and dc_ip in line:
+            if line.startswith('^*') and _line_matches_target(line, targets):
                 return True
         return False
 
@@ -318,11 +344,12 @@ class NtpdConfigurator(BaseNtpConfigurator):
 
     def _selected_target(self, dc_ip: str) -> bool:
         # `ntpq -n -p` prints peers; the system peer is marked with a leading '*'.
+        targets = _target_addresses(dc_ip)
         process = _run(['ntpq', '-n', '-p'], check=False)
         if process.returncode != 0 or not process.stdout:
             return False
         for line in process.stdout.decode('utf-8', 'replace').splitlines():
-            if line.startswith('*') and dc_ip in line:
+            if line.startswith('*') and _line_matches_target(line, targets):
                 return True
         return False
 
@@ -398,12 +425,13 @@ class TimesyncdConfigurator(BaseNtpConfigurator):
     def _selected_target(self, dc_ip: str) -> bool:
         if not _command_exists('timedatectl'):
             return False
+        targets = _target_addresses(dc_ip)
         process = _run(['timedatectl', 'show-timesync', '--property=ServerAddress'], check=False)
         if process.returncode != 0 or not process.stdout:
             return False
         output = process.stdout.decode('utf-8', 'replace')
         for line in output.splitlines():
-            if line.startswith('ServerAddress=') and line.split('=', 1)[1].strip() == dc_ip:
+            if line.startswith('ServerAddress=') and line.split('=', 1)[1].strip() in targets:
                 return True
         return False
 
