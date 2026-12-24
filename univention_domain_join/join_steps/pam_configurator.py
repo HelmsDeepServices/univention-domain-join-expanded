@@ -53,7 +53,43 @@ class PamConfigurator(ConflictChecker):
     def setup_pam(self) -> None:
         self.configure_home_dir_creation()
         self.add_users_to_requiered_system_groups()
+        self.configure_sudo_pam()
         self.update_pam()
+
+    @execute_as_root
+    def configure_sudo_pam(self) -> None:
+        userinfo_logger.info('Configuring sudo PAM for domain users')
+        
+        # Ensure sudo PAM includes SSSD for domain user authentication
+        sudo_pam_path = '/etc/pam.d/sudo'
+        
+        # Read existing sudo PAM config
+        try:
+            with open(sudo_pam_path, 'r') as f:
+                content = f.read()
+        except IOError:
+            # Create default sudo PAM config if it doesn't exist
+            content = ''
+        
+        # Check if SSSD is already configured
+        if 'pam_sss' not in content:
+            # Add SSSD authentication to sudo PAM
+            sssd_pam_config = '''@include common-auth
+@include common-account
+@include common-session-noninteractive
+'''
+            
+            # Insert SSSD config before the @include lines
+            if '@include common-auth' in content:
+                content = content.replace('@include common-auth', sssd_pam_config + '@include common-auth')
+            else:
+                content = sssd_pam_config + content
+            
+            with open(sudo_pam_path, 'w') as f:
+                f.write(content)
+            userinfo_logger.info('Added SSSD PAM configuration to sudo')
+        else:
+            userinfo_logger.info('SSSD PAM already configured in sudo')
 
     @execute_as_root
     def configure_home_dir_creation(self) -> None:
