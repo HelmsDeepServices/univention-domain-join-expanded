@@ -1,37 +1,16 @@
 Ran as user linux: sudo .venv/bin/python scripts/cli.py --dc-ip 10.1.10.29 --skip-login-manager --no-ntp-update --config-ssh --config-sudo --login-filter "(memberOf=cn=VM Users,ou=physical users,dc=ad,dc=helmsdeepservices,dc=com)"
 
-phelms@hds-laptop:/var/home/phelms$ ssh sysadmin@hds-vm-linux.helmsdeepservices.com
-sysadmin@hds-vm-linux.helmsdeepservices.com's password:
-Linux hds-vm-linux 6.12.122+deb13-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.12.122-1 (2026-12-15) x86_64
+#%PAM-1.0
 
-The programs included with the Debian GNU/Linux system are free software;
-the exact distribution terms for each program are described in the
-individual files in /usr/share/doc/*/copyright.
+# Set up user limits from /etc/security/limits.conf.
+session    required   pam_limits.so
 
-Debian GNU/Linux comes with ABSOLUTELY NO WARRANTY, to the extent
-permitted by applicable law.
-Last login: Thu Dec 24 00:45:07 2026 from 10.1.5.2
-sysadmin@hds-vm-linux:~$ sudo echo test
-[sudo] password for sysadmin:
-test
-sysadmin@hds-vm-linux:~$ sudo su
-root@hds-vm-linux:/home/sysadmin# sudo echo test
-root is not in the sudoers file.
-This incident has been reported to the administrator.
-root@hds-vm-linux:/home/sysadmin# exit
-exit
-sysadmin@hds-vm-linux:~$ sudo journalctl -u sssd -f
-Dec 24 00:46:43 localhost systemd[1]: Starting sssd.service - System Security Services Daemon...
-Dec 24 00:46:44 hds-vm-linux sssd[696]: Starting up
-Dec 24 00:46:44 hds-vm-linux sssd_be[904]: Starting up
-Dec 24 00:46:44 hds-vm-linux sssd_nss[957]: Starting up
-Dec 24 00:46:44 hds-vm-linux sssd_sudo[959]: Starting up
-Dec 24 00:46:44 hds-vm-linux sssd_pam[958]: Starting up
-Dec 24 00:46:44 hds-vm-linux systemd[1]: Started sssd.service - System Security Services Daemon.
-^C
-sysadmin@hds-vm-linux:~$ cat /etc/nsswitch.conf | grep sudoers
-# sudoers: files sss
-sudoers: sss
-sysadmin@hds-vm-linux:~$ sudo -l -U linux
-User linux is not allowed to run sudo on hds-vm-linux.
-sysadmin@hds-vm-linux:~$
+session    required   pam_env.so readenv=1 user_readenv=0
+session    required   pam_env.so readenv=1 envfile=/etc/default/locale user_readenv=0
+
+@include common-auth
+@include common-account
+@include common-session-noninteractive
+@include common-auth
+@include common-account
+@include common-session-noninteractive

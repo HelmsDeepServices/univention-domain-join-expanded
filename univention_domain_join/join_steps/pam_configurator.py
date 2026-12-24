@@ -66,27 +66,46 @@ class PamConfigurator(ConflictChecker):
         # Read existing sudo PAM config
         try:
             with open(sudo_pam_path, 'r') as f:
-                content = f.read()
+                lines = f.readlines()
         except IOError:
             # Create default sudo PAM config if it doesn't exist
-            content = ''
+            lines = []
         
-        # Check if SSSD is already configured
-        if 'pam_sss' not in content:
-            # Add SSSD authentication to sudo PAM
-            sssd_pam_config = '''@include common-auth
-@include common-account
-@include common-session-noninteractive
+        # Check if SSSD is already configured by looking for pam_sss
+        has_sssd = any('pam_sss' in line for line in lines)
+        
+        if not has_sssd:
+            # Remove duplicate @include lines first
+            seen_includes = set()
+            new_lines = []
+            for line in lines:
+                stripped = line.strip()
+                if stripped.startswith('@include'):
+                    if stripped not in seen_includes:
+                        seen_includes.add(stripped)
+                        new_lines.append(line)
+                else:
+                    new_lines.append(line)
+            
+            # Add SSSD authentication before the @include lines
+            sssd_pam_config = '''auth    sufficient pam_sss.so
+account sufficient pam_sss.so
+session sufficient pam_sss.so
 '''
             
-            # Insert SSSD config before the @include lines
-            if '@include common-auth' in content:
-                content = content.replace('@include common-auth', sssd_pam_config + '@include common-auth')
+            # Insert SSSD config before the first @include line
+            insert_index = 0
+            for i, line in enumerate(new_lines):
+                if line.strip().startswith('@include'):
+                    insert_index = i
+                    break
             else:
-                content = sssd_pam_config + content
+                insert_index = len(new_lines)
+            
+            new_lines.insert(insert_index, sssd_pam_config)
             
             with open(sudo_pam_path, 'w') as f:
-                f.write(content)
+                f.writelines(new_lines)
             userinfo_logger.info('Added SSSD PAM configuration to sudo')
         else:
             userinfo_logger.info('SSSD PAM already configured in sudo')
