@@ -8,3 +8,4 @@ debian/*/
 *.changes
 univention_domain_join.egg-info/
 .idea/
+.kilo/
