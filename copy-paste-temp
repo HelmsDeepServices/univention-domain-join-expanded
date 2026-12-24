@@ -1,16 +1,122 @@
 Ran as user linux: sudo .venv/bin/python scripts/cli.py --dc-ip 10.1.10.29 --skip-login-manager --no-ntp-update --config-ssh --config-sudo --login-filter "(memberOf=cn=VM Users,ou=physical users,dc=ad,dc=helmsdeepservices,dc=com)"
 
-#%PAM-1.0
+Ubuntu 26.04.1 LTS hds-vm-docker tty1
 
-# Set up user limits from /etc/security/limits.conf.
-session    required   pam_limits.so
+hds-vm-docker login: ^[[1sysadmin
+Password:
+Welcome to Ubuntu 26.04.1 LTS (GNU/Linux 7.0.2-6-pve x86_64)
 
-session    required   pam_env.so readenv=1 user_readenv=0
-session    required   pam_env.so readenv=1 envfile=/etc/default/locale user_readenv=0
+ * Documentation:  https://docs.ubuntu.com
+ * Management:     https://landscape.canonical.com
+ * Support:        https://ubuntu.com/pro
+sysadmin@hds-vm-docker:~$ sudo su
+sudo: I'm sorry sysadmin. I'm afraid I can't do that
+sysadmin@hds-vm-docker:~$ groups sysadmin
+sysadmin : Domain Users docker Domain Admins VM Users Host Admins
+sysadmin@hds-vm-docker:~$ sudo cat /etc/sudoers | grep -E "(sudo|admin|%sudo)"
+sudo: I'm sorry sysadmin. I'm afraid I can't do that
+sysadmin@hds-vm-docker:~$ exit
+logout
 
-@include common-auth
-@include common-account
-@include common-session-noninteractive
-@include common-auth
-@include common-account
-@include common-session-noninteractive
+Ubuntu 26.04.1 LTS hds-vm-docker tty1
+
+hds-vm-docker login: linux
+Password:
+Login incorrect
+
+hds-vm-docker login: docker
+Password:
+Welcome to Ubuntu 26.04.1 LTS (GNU/Linux 7.0.2-6-pve x86_64)
+
+ * Documentation:  https://docs.ubuntu.com
+ * Management:     https://landscape.canonical.com
+ * Support:        https://ubuntu.com/pro
+docker@hds-vm-docker:~$ groups sysadmin
+sysadmin : Domain Users docker Domain Admins VM Users Host Admins
+docker@hds-vm-docker:~$ sudo cat /etc/sudoers | grep -E "(sudo|admin|%sudo)"
+[sudo: authenticate] Password:
+[sudo: authenticate] Password:
+# This file MUST be edited with the 'visudo' command as root.
+# Please consider adding local content in /etc/sudoers.d/ instead of
+# See the man page for details on how to write a sudoers file.
+# equivalent users (group sudo)
+#Defaults:%sudo env_keep += "http_proxy https_proxy ftp_proxy all_proxy no_proxy"
+# different sudoers have their choice of editor respected.
+#Defaults:%sudo env_keep += "EDITOR"
+#Defaults:%sudo env_keep += "GREP_COLOR"
+#Defaults:%sudo env_keep += "GIT_AUTHOR_* GIT_COMMITTER_*"
+#Defaults:%sudo env_keep += "EMAIL DEBEMAIL DEBFULLNAME"
+# "sudo scp" or "sudo rsync" should be able to use your SSH agent.
+#Defaults:%sudo env_keep += "SSH_AGENT_PID SSH_AUTH_SOCK"
+#Defaults:%sudo env_keep += "GPG_AGENT_INFO"
+# Members of the admin group may gain root privileges
+%admin ALL=(ALL) ALL
+# Allow members of group sudo to execute any command
+%sudo   ALL=(ALL:ALL) ALL
+# See sudoers(5) for more information on "@include" directives:
+@includedir /etc/sudoers.d
+docker@hds-vm-docker:~$ sudo -l -U sysadmin
+User sysadmin is not allowed to run sudo on hds-vm-docker.
+docker@hds-vm-docker:~$ sudo.ws -l -U sysadmin
+[sudo] password for docker:
+[sudo] password for docker:
+Matching Defaults entries for sysadmin on hds-vm-docker:
+    env_reset, mail_badpass,
+    secure_path=/usr/local/sbin\:/usr/local/bin\:/usr/sbin\:/usr/bin\:/sbin\:/bin\:/snap/bin,
+    use_pty
+
+User sysadmin may run the following commands on hds-vm-docker:
+    (root) ALL
+docker@hds-vm-docker:~$ sudo cat /etc/sssd/sssd.conf | grep -A 10 "\[domain/"
+[domain/AD.HELMSDEEPSERVICES.COM]
+auth_provider = krb5
+krb5_realm = AD.HELMSDEEPSERVICES.COM
+krb5_server = ucs.ad.helmsdeepservices.com
+krb5_kpasswd = ucs.ad.helmsdeepservices.com
+id_provider = ldap
+ldap_uri = ldap://ucs.ad.helmsdeepservices.com:7389
+ldap_search_base = dc=ad,dc=helmsdeepservices,dc=com
+ldap_tls_reqcert = never
+ldap_tls_cacert = /etc/univention/ssl/ucsCA/CAcert.pem
+cache_credentials = true
+docker@hds-vm-docker:~$ sudo --version
+sudo-rs 0.2.13-0ubuntu1.2
+docker@hds-vm-docker:~$ sudo.ws --version
+Sudo version 1.9.17p2
+Sudoers policy plugin version 1.9.17p2
+Sudoers file grammar version 50
+Sudoers I/O plugin version 1.9.17p2
+Sudoers audit plugin version 1.9.17p2
+docker@hds-vm-docker:~$ sudo grep sysadmin /var/log/auth.log | tail -20
+2026-12-24T06:05:10.960826+00:00 hds-vm-docker login: pam_unix(login:auth): authentication failure; logname= uid=0 euid=0 tty=/dev/tty1 ruser= rhost=  user=sysadmin
+2026-12-24T06:05:11.106573+00:00 hds-vm-docker login: pam_sss(login:auth): authentication success; logname= uid=0 euid=0 tty=/dev/tty1 ruser= rhost= user=sysadmin
+2026-12-24T06:05:11.165103+00:00 hds-vm-docker login: pam_unix(login:session): session opened for user sysadmin(uid=2021) by sysadmin(uid=0)
+2026-12-24T06:12:39.449144+00:00 hds-vm-docker login: pam_unix(login:session): session closed for user sysadmin
+2026-12-24T06:15:04.824633+00:00 hds-vm-docker login: pam_unix(login:auth): authentication failure; logname= uid=0 euid=0 tty=/dev/tty1 ruser= rhost=  user=sysadmin
+2026-12-24T06:15:04.951972+00:00 hds-vm-docker login: pam_sss(login:auth): authentication success; logname= uid=0 euid=0 tty=/dev/tty1 ruser= rhost= user=sysadmin
+2026-12-24T06:15:05.002375+00:00 hds-vm-docker login: pam_unix(login:session): session opened for user sysadmin(uid=2021) by sysadmin(uid=0)
+2026-12-24T06:15:31.990686+00:00 hds-vm-docker login: pam_unix(login:session): session closed for user sysadmin
+2026-12-24T06:20:32.947676+00:00 hds-vm-docker login: pam_unix(login:auth): authentication failure; logname= uid=0 euid=0 tty=/dev/tty1 ruser= rhost=  user=sysadmin
+2026-12-24T06:20:33.056748+00:00 hds-vm-docker login: pam_sss(login:auth): authentication success; logname= uid=0 euid=0 tty=/dev/tty1 ruser= rhost= user=sysadmin
+2026-12-24T06:20:33.098672+00:00 hds-vm-docker login: pam_unix(login:session): session opened for user sysadmin(uid=2021) by sysadmin(uid=0)
+2026-12-24T06:21:56.908565+00:00 hds-vm-docker login: pam_unix(login:auth): authentication failure; logname= uid=0 euid=0 tty=/dev/tty1 ruser= rhost=  user=sysadmin
+2026-12-24T06:21:57.040732+00:00 hds-vm-docker login: pam_sss(login:auth): authentication success; logname= uid=0 euid=0 tty=/dev/tty1 ruser= rhost= user=sysadmin
+2026-12-24T06:21:57.083844+00:00 hds-vm-docker login: pam_unix(login:session): session opened for user sysadmin(uid=2021) by sysadmin(uid=0)
+2026-12-24T06:23:52.980633+00:00 hds-vm-docker login: pam_unix(login:session): session closed for user sysadmin
+docker@hds-vm-docker:~$ sudo -l -U sysadmin
+User sysadmin is not allowed to run sudo on hds-vm-docker.
+docker@hds-vm-docker:~$ sudo.ws -l -U sysadmin
+Matching Defaults entries for sysadmin on hds-vm-docker:
+    env_reset, mail_badpass,
+    secure_path=/usr/local/sbin\:/usr/local/bin\:/usr/sbin\:/usr/bin\:/sbin\:/bin\:/snap/bin,
+    use_pty
+
+User sysadmin may run the following commands on hds-vm-docker:
+    (root) ALL
+docker@hds-vm-docker:~$ sudo getent passwd sysadmin
+sysadmin:*:2021:5001:System Administrator:/home/sysadmin:/bin/bash
+docker@hds-vm-docker:~$ sudo.ws getent passwd sysadmin
+sysadmin:*:2021:5001:System Administrator:/home/sysadmin:/bin/bash
+docker@hds-vm-docker:~$ sudo cat /etc/sudoers | grep -E "^@include|^#includedir"
+@includedir /etc/sudoers.d
+docker@hds-vm-docker:~$
