@@ -131,13 +131,11 @@ class Joiner(AbstractJoiner):
 
 # Check if sudoers is configured to use SSSD
 if [ -f /etc/nsswitch.conf ] && grep -q "sudoers:.*sss" /etc/nsswitch.conf; then
-    # Check if the calling user is a domain user (UID > 1000)
-    if [ -n "$SUDO_USER" ]; then
-        UID_NUM=$(id -u "$SUDO_USER" 2>/dev/null)
-        if [ -n "$UID_NUM" ] && [ "$UID_NUM" -gt 1000 ]; then
-            # Domain user - use traditional sudo which supports LDAP
-            exec /usr/bin/sudo.ws "$@"
-        fi
+    # Check if the current user is a domain user (UID > 1000)
+    UID_NUM=$(id -u 2>/dev/null)
+    if [ -n "$UID_NUM" ] && [ "$UID_NUM" -gt 1000 ]; then
+        # Domain user - use traditional sudo which supports LDAP
+        exec /usr/bin/sudo.ws "$@"
     fi
 fi
 
