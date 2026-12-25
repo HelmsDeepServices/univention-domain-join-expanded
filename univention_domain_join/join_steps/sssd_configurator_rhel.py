@@ -183,7 +183,6 @@ class SssdConfigurator(ConflictChecker):
 
     @execute_as_root
     def configure_nsswitch_for_sudo(self, context: JoinContext) -> None:
-        userinfo_logger.info('Configuring nsswitch.conf for sudoers')
         with context.files.feature('sudo'):
             context.files.rewrite(
                 '/etc/nsswitch.conf',

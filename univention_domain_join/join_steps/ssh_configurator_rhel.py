@@ -4,7 +4,6 @@
 
 import logging
 import os
-import shutil
 import subprocess
 
 from univention_domain_join.context import JoinContext
@@ -86,11 +85,13 @@ class SshConfigurator(ConflictChecker):
         source = self.ldap_keys_source()
         if not os.path.exists(source):
             raise FileNotFoundError('ldap-keys.sh not found at %s' % (source,))
-        userinfo_logger.info('Installing ldap-keys.sh to %s', self.LDAP_KEYS_PATH)
-        if context.read_only:
-            return
-        shutil.copyfile(source, self.LDAP_KEYS_PATH)
-        os.chmod(self.LDAP_KEYS_PATH, 0o755)
+        with context.files.feature('ssh'):
+            context.files.install_copy(
+                source,
+                self.LDAP_KEYS_PATH,
+                mode=0o755,
+                description='Install ldap-keys.sh to %s' % (self.LDAP_KEYS_PATH,),
+            )
 
     @execute_as_root
     def restart_sshd(self) -> None:

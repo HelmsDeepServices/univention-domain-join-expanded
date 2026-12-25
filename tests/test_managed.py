@@ -203,3 +203,24 @@ def test_stale_bare_line_outside_existing_block_is_removed(tmp_path):
         files.write_block(path, 'ssh', ['AuthorizedKeysCommand /usr/local/bin/ldap-keys.sh'])
     content = open(path).read()
     assert content.count('AuthorizedKeysCommand ') == 1
+
+
+def test_install_copy_is_idempotent_and_detects_drift(tmp_path):
+    source = tmp_path / 'ldap-keys.src'
+    source.write_text('#!/bin/sh\necho one\n')
+    destination = tmp_path / 'ldap-keys.sh'
+
+    files = managed.ManagedFiles()
+    assert files.install_copy(str(source), str(destination), mode=0o755) is True
+    assert oct(os.stat(destination).st_mode & 0o777) == '0o755'
+
+    again = managed.ManagedFiles()
+    assert again.install_copy(str(source), str(destination), mode=0o755) is False
+    assert again.changed is False
+
+    source.write_text('#!/bin/sh\necho two\n')
+    drift = managed.ManagedFiles(check_only=True)
+    assert drift.install_copy(str(source), str(destination), mode=0o755) is True
+    assert drift.changed is True
+    # check mode must not modify the destination
+    assert destination.read_text() == '#!/bin/sh\necho one\n'

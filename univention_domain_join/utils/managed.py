@@ -288,6 +288,48 @@ class ManagedFiles:
         _atomic_write(path, new_content)
         return True
 
+    def install_copy(
+        self,
+        source: str,
+        destination: str,
+        mode: int = 0o644,
+        description: Optional[str] = None,
+        backup: str = '',
+    ) -> bool:
+        """Copy *source* to *destination* unless the content already matches."""
+        self._record_entry('file', destination, backup=backup or destination)
+        try:
+            with open(source, 'rb') as handle:
+                wanted = handle.read()
+        except OSError as exc:
+            raise FileNotFoundError('cannot read %s: %s' % (source, exc))
+        try:
+            with open(destination, 'rb') as handle:
+                existing = handle.read()
+        except OSError:
+            existing = None
+        if existing == wanted:
+            return False
+        self._record(destination, description or 'Install %s' % (destination,))
+        if self.read_only:
+            return True
+        directory = os.path.dirname(destination) or '.'
+        if directory and not os.path.isdir(directory):
+            os.makedirs(directory, exist_ok=True)
+        descriptor, temporary_path = tempfile.mkstemp(prefix='.domain-join-', dir=directory)
+        try:
+            with os.fdopen(descriptor, 'wb') as handle:
+                handle.write(wanted)
+            os.chmod(temporary_path, mode)
+            os.replace(temporary_path, destination)
+        except BaseException:
+            try:
+                os.unlink(temporary_path)
+            except OSError:
+                pass
+            raise
+        return True
+
     def remove_file(self, path: str, description: Optional[str] = None) -> bool:
         if not os.path.exists(path) and not os.path.islink(path):
             return False

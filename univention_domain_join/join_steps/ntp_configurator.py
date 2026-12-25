@@ -445,7 +445,14 @@ class TimesyncdConfigurator(BaseNtpConfigurator):
             )
 
 
+_DETECTED_CONFIGURATOR: Optional[BaseNtpConfigurator] = None
+_DETECTION_DONE = False
+
+
 def detect_ntp_configurator() -> Optional[BaseNtpConfigurator]:
+    global _DETECTED_CONFIGURATOR, _DETECTION_DONE
+    if _DETECTION_DONE:
+        return _DETECTED_CONFIGURATOR
     candidates: List[BaseNtpConfigurator] = [
         ChronyConfigurator(),
         NtpdConfigurator(),
@@ -458,11 +465,21 @@ def detect_ntp_configurator() -> Optional[BaseNtpConfigurator]:
             % (', '.join(candidate.name for candidate in active), active[0].name)
         )
     if active:
-        return active[0]
-    installed = [candidate for candidate in candidates if candidate.is_installed()]
-    if installed:
-        return installed[0]
-    return None
+        _DETECTED_CONFIGURATOR = active[0]
+    else:
+        installed = [candidate for candidate in candidates if candidate.is_installed()]
+        _DETECTED_CONFIGURATOR = installed[0] if installed else None
+    _DETECTION_DONE = True
+    if _DETECTED_CONFIGURATOR is not None:
+        userinfo_logger.info(
+            'Detected time synchronization service: %s' % (_DETECTED_CONFIGURATOR.name,)
+        )
+    else:
+        userinfo_logger.warning(
+            'No supported time synchronization service (chrony, ntpd, ntpsec or systemd-timesyncd) '
+            'was detected.'
+        )
+    return _DETECTED_CONFIGURATOR
 
 
 class NtpConfigurator(object):
@@ -474,15 +491,6 @@ class NtpConfigurator(object):
         if not self._detected:
             self._configurator = detect_ntp_configurator()
             self._detected = True
-            if self._configurator is not None:
-                userinfo_logger.info(
-                    'Detected time synchronization service: %s' % (self._configurator.name,)
-                )
-            else:
-                userinfo_logger.warning(
-                    'No supported time synchronization service (chrony, ntpd, ntpsec or systemd-timesyncd) '
-                    'was detected.'
-                )
         return self._configurator
 
     @execute_as_root

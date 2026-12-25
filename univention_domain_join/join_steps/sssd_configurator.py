@@ -119,7 +119,8 @@ class SssdConfigurator(ConflictChecker):
     @execute_as_root
     def configure_sssd(self, context: JoinContext) -> None:
         if context.read_only:
-            userinfo_logger.info('[dry-run] Would run pam-auth-update --enable mkhomedir')
+            if context.files.dry_run:
+                userinfo_logger.info('[dry-run] Would run pam-auth-update --enable mkhomedir')
             return
         userinfo_logger.info('Configuring auth config profile for sssd')
         subprocess.check_output(['pam-auth-update', '--enable', 'mkhomedir'], stderr=subprocess.STDOUT)
@@ -171,7 +172,6 @@ class SssdConfigurator(ConflictChecker):
 
     @execute_as_root
     def configure_nsswitch_for_sudo(self, context: JoinContext) -> None:
-        userinfo_logger.info('Configuring nsswitch.conf for sudoers')
         with context.files.feature('sudo'):
             context.files.rewrite(
                 '/etc/nsswitch.conf',
