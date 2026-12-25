@@ -7,6 +7,7 @@ import os
 import stat
 import subprocess
 from shutil import copyfile
+from typing import Callable
 
 from univention_domain_join.context import JoinContext
 from univention_domain_join.join_steps.root_certificate_provider import RootCertificateProvider
@@ -44,6 +45,7 @@ class SssdConfigurator(ConflictChecker):
     def setup_sssd(self, context: JoinContext) -> None:
         RootCertificateProvider().provide_ucs_root_certififcate(context)
         self.write_sssd_conf(context)
+        self.configure_nsswitch_for_sss(context)
         self.configure_sssd(context)
         self.restart_sssd(context)
 
@@ -178,6 +180,55 @@ class SssdConfigurator(ConflictChecker):
                 self._updated_sudoers_line,
                 description='Configure sudoers in /etc/nsswitch.conf',
             )
+
+    def _ensure_sss_in_line(self, content: str, database: str) -> str:
+        """Ensure the *database* line lists ``sss``.
+
+        ``libnss-sss`` normally adds ``sss`` to ``passwd``/``group``/``shadow``,
+        but if its maintainer script did not run, ``id``/``getent`` never consult
+        SSSD and domain users are invisible even though SSSD itself works. Add it
+        (before any ``compat``/``systemd`` fallback) so lookups actually reach it.
+        """
+        lines = content.splitlines(keepends=True)
+        result = []
+        found = False
+        for line in lines:
+            stripped = line.strip()
+            if stripped.startswith(database + ':'):
+                found = True
+                services = line.split(':', 1)[1].split()
+                if 'sss' not in services:
+                    # Insert sss after local sources (files/compat) but before the
+                    # network/name-service fallbacks, matching SSSD's guidance.
+                    insert_at = len(services)
+                    for index, service in enumerate(services):
+                        if service in ('systemd', 'mdns4_minimal', 'mdns', 'dns', 'nis', 'nisplus'):
+                            insert_at = index
+                            break
+                    services.insert(insert_at, 'sss')
+                result.append('%s: %s\n' % (database, ' '.join(services)))
+            else:
+                result.append(line)
+        if not found:
+            if result and not result[-1].endswith('\n'):
+                result[-1] += '\n'
+            result.append('%s: files sss\n' % (database,))
+        return ''.join(result)
+
+    @execute_as_root
+    def configure_nsswitch_for_sss(self, context: JoinContext) -> None:
+        for database in ('passwd', 'group', 'shadow'):
+            with context.files.feature('sssd'):
+                context.files.rewrite(
+                    '/etc/nsswitch.conf',
+                    self._sss_rewriter(database),
+                    description='Ensure sss is used for %s lookups in /etc/nsswitch.conf' % (database,),
+                )
+
+    def _sss_rewriter(self, database: str) -> 'Callable[[str], str]':
+        def rewrite(content: str) -> str:
+            return self._ensure_sss_in_line(content, database)
+        return rewrite
 
     @execute_as_root
     def revert_nsswitch_for_sudo(self, context: JoinContext) -> None:
