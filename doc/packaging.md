@@ -79,7 +79,7 @@ dists/<codename>/Release.gpg          (when signed)
 dists/<codename>/main/binary-amd64/Packages(.gz)
 pool/<codename>/*.deb
 domain-join-expanded.asc              (public signing key, armored)
-bootstrap/domain-join-expanded-keyring_latest_all.deb   (stable name; keyring + sources)
+bootstrap/domain-join-expanded-keyring_latest_all.deb   (stable name; keyring pkg)
 bootstrap/domain-join-expanded-keyring_<ver>_all.deb    (the versioned copy)
 bootstrap/domain-join-expanded-keyring_latest_all.deb.sha256
 bootstrap/domain-join-expanded.fingerprint
@@ -123,10 +123,12 @@ GitHub Pages serves the repository from the project subpath, e.g.
 ### Recommended: the keyring bootstrap package
 
 The pipeline publishes `domain-join-expanded-keyring` under `bootstrap/`. It
-installs the repository signing key into `/usr/share/keyrings/` and adds an apt
-`.sources` file that pins that key with `Signed-By`, so after installing it once,
-apt verifies every repository signature automatically and no further key
-handling is needed.
+installs the repository signing key into `/usr/share/keyrings/`. A `postinst`
+then writes a **single-suite** apt `.sources` file for the machine's detected
+codename (only if that suite is supported), pinned to the key with `Signed-By`
+and with no hardcoded architecture, so `arm64` hosts work too. After installing
+it once, apt verifies every repository signature automatically and no further
+key handling is needed.
 
 ```sh
 base=https://<owner>.github.io/univention-domain-join-expanded

@@ -2,23 +2,30 @@
 # SPDX-FileCopyrightText: 2017-2025 Univention GmbH
 # SPDX-License-Identifier: AGPL-3.0-only
 #
-# Build the domain-join-expanded-keyring .deb and the matching apt sources files.
+# Build the domain-join-expanded-keyring .deb.
 #
-# This package installs the repository signing key into the system keyring and
-# adds an apt source that pins that key with Signed-By. Once installed, apt
-# verifies every repository signature automatically, so users never handle the
-# key by hand.
+# The package installs the repository signing key into the system keyring. A
+# postinst then writes a single-suite apt .sources file for *this* machine's
+# codename, pinned to that key via Signed-By, so apt verifies every repository
+# signature automatically.
 #
-# First-install trust: the package itself is published next to the repository
-# (bootstrap/) together with its sha256 and the key fingerprint. Users download
-# it once, compare the fingerprint against the value published in the git README
-# (independent of the Pages CDN), and install it. See doc/packaging.md.
+# Why the source is generated at install time instead of shipped statically:
+#   * Shipping every suite would make apt fetch suites that do not match the
+#     host (harmless but noisy, and it breaks if a suite is ever removed).
+#   * A hardcoded Architectures: amd64 would leave arm64 hosts with nothing.
+# The postinst therefore selects the host codename from /etc/os-release, only
+# enabling a suite this build supports, and omits Architectures so apt defaults
+# to the host architecture.
+#
+# First-install trust: the package itself cannot be verified by the key it
+# installs, so users compare the key fingerprint against the value in the git
+# README (independent of the Pages CDN) before trusting it. See doc/packaging.md.
 #
 # Inputs (environment):
 #   PUBLIC_KEY_ASC   armored public key file (required)
 #   REPO_URL         base URL of the apt repository (required), e.g.
 #                    https://owner.github.io/univention-domain-join-expanded
-#   DISTS            space separated suites for the sources file (default bookworm trixie)
+#   DISTS            space separated suites this build supports (default bookworm trixie)
 #   OUT_DIR          output directory (default <repo>/out/keyring)
 #   VERSION          package version (default 1.0.0)
 set -eu
@@ -32,7 +39,6 @@ VERSION="${VERSION:-1.0.0}"
 
 PKG=domain-join-expanded-keyring
 KEYRING_PATH=/usr/share/keyrings/domain-join-expanded.gpg
-SOURCES_DIR=/etc/apt/sources.list.d
 
 log() { echo "build-keyring: $*"; }
 fail() { echo "build-keyring: error: $*" >&2; exit 1; }
@@ -53,27 +59,79 @@ log "key fingerprint: $FINGERPRINT"
 pkgroot="$WORK/$PKG"
 install -d "$pkgroot/DEBIAN"
 install -d "$pkgroot$(dirname "$KEYRING_PATH")"
-install -d "$pkgroot$SOURCES_DIR"
 
 # Dearmored keyring file that apt reads via Signed-By.
 gpg --dearmor < "$PUBLIC_KEY_ASC" > "$pkgroot$KEYRING_PATH"
 chmod 0644 "$pkgroot$KEYRING_PATH"
 
-# One deb822 .sources stanza per suite, all pinning the same key.
-{
-    for dist in $DISTS; do
-        cat <<EOF
-Types: deb
-URIs: $REPO_URL
-Suites: $dist
-Components: main
-Architectures: amd64
-Signed-By: $KEYRING_PATH
+# -- postinst: write a single-suite source for the host codename -------------
+cat > "$pkgroot/DEBIAN/postinst" <<POSTINST
+#!/bin/sh
+set -e
 
+SOURCES=/etc/apt/sources.list.d/domain-join-expanded.sources
+KEYRING=$KEYRING_PATH
+REPO_URL='$REPO_URL'
+SUPPORTED='$DISTS'
+
+detect_codename() {
+    if [ -r /etc/os-release ]; then
+        # shellcheck disable=SC1091
+        . /etc/os-release
+        if [ -n "\${VERSION_CODENAME:-}" ]; then
+            printf '%s\n' "\$VERSION_CODENAME"
+            return 0
+        fi
+    fi
+    if command -v lsb_release >/dev/null 2>&1; then
+        lsb_release -sc 2>/dev/null && return 0
+    fi
+    printf '%s\n' ''
+}
+
+case "\$1" in
+    configure)
+        codename="\$(detect_codename)"
+        if [ -z "\$codename" ]; then
+            echo "domain-join-expanded-keyring: could not detect the distribution codename; not adding the apt source." >&2
+            exit 0
+        fi
+        supported=0
+        for s in \$SUPPORTED; do
+            [ "\$s" = "\$codename" ] && supported=1
+        done
+        if [ "\$supported" != "1" ]; then
+            echo "domain-join-expanded-keyring: '\$codename' is not a supported suite (\$SUPPORTED); not adding the apt source." >&2
+            exit 0
+        fi
+        cat > "\$SOURCES" <<EOF
+Types: deb
+URIs: \$REPO_URL
+Suites: \$codename
+Components: main
+Signed-By: \$KEYRING
 EOF
-    done
-} > "$pkgroot$SOURCES_DIR/domain-join-expanded.sources"
-chmod 0644 "$pkgroot$SOURCES_DIR/domain-join-expanded.sources"
+        chmod 0644 "\$SOURCES"
+        ;;
+    abort-upgrade|abort-remove|abort-deconfigure)
+        ;;
+esac
+exit 0
+POSTINST
+chmod 0755 "$pkgroot/DEBIAN/postinst"
+
+# -- postrm: drop the generated source on remove/purge ----------------------
+cat > "$pkgroot/DEBIAN/postrm" <<'POSTRM'
+#!/bin/sh
+set -e
+case "$1" in
+    remove|purge)
+        rm -f /etc/apt/sources.list.d/domain-join-expanded.sources
+        ;;
+esac
+exit 0
+POSTRM
+chmod 0755 "$pkgroot/DEBIAN/postrm"
 
 INSTALLED_SIZE="$(du -sk "$pkgroot" | awk '{print $1}')"
 cat > "$pkgroot/DEBIAN/control" <<EOF
@@ -86,8 +144,9 @@ Priority: optional
 Installed-Size: $INSTALLED_SIZE
 Depends: apt (>= 2.4.0)
 Description: apt signing key and source for Univention Domain Join Expanded
- Installs the repository signing key and adds the apt source that pins it, so
- apt verifies packages from the Univention Domain Join Expanded repository.
+ Installs the repository signing key and, on a supported suite, adds the apt
+ source that pins it, so apt verifies packages from the Univention Domain Join
+ Expanded repository.
  .
  Signing key fingerprint: $FINGERPRINT
 EOF
