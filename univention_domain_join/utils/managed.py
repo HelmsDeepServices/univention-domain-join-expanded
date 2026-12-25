@@ -177,15 +177,17 @@ class ManagedFiles:
         description: Optional[str] = None,
         backup: str = '',
     ) -> bool:
-        """Write a fully owned file, unless it already has the wanted content."""
+        """Write a fully owned file, unless it already has the wanted content.
+
+        A different file mode alone is not treated as drift: other tooling
+        (``sssd`` itself, config-management agents, the package manager) may
+        legitimately adjust modes. The mode is enforced only when the content
+        is (re)written.
+        """
         self._record_entry('file', path, backup=backup)
         existing = read(path)
         if existing == content:
-            try:
-                if (os.stat(path).st_mode & 0o777) == mode:
-                    return False
-            except OSError:
-                return False
+            return False
         self._record(path, description or 'Write %s' % (path,))
         if self.read_only:
             return True

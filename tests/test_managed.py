@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Tests for marker-based, idempotent and reversible file management."""
 
+import os
+
 from univention_domain_join.utils import managed
 
 
@@ -126,3 +128,27 @@ def test_restore_from_backup_missing_source(tmp_path):
     target.write_text('current\n')
     assert files.restore_from_backup(str(target), str(tmp_path / 'empty')) is False
     assert target.read_text() == 'current\n'
+
+
+def test_mode_only_difference_is_not_drift(tmp_path):
+    path = str(tmp_path / 'sssd.conf')
+    with open(path, 'w') as handle:
+        handle.write('content\n')
+    # Another tool (e.g. sssd or a package) tightened the mode.
+    os.chmod(path, 0o640)
+
+    files = managed.ManagedFiles(check_only=True)
+    assert files.write_file(path, 'content\n', mode=0o600) is False
+    assert files.changed is False
+
+
+def test_content_change_is_drift_even_with_matching_mode(tmp_path):
+    path = str(tmp_path / 'sssd.conf')
+    with open(path, 'w') as handle:
+        handle.write('old\n')
+    os.chmod(path, 0o600)
+
+    files = managed.ManagedFiles()
+    assert files.write_file(path, 'new\n', mode=0o600) is True
+    assert open(path).read() == 'new\n'
+    assert oct(os.stat(path).st_mode & 0o777) == '0o600'
