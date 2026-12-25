@@ -122,3 +122,30 @@ def test_apply_config_proceeds_with_fresh_cache(monkeypatch):
     code, _context = runner.apply_config(JoinConfig(domain='example.com'), state, admin_password=None)
     assert code == OK
     assert ran.get('joined') is True
+
+
+SAMBA_UCR = {
+    'domainname': 'ad.example.com',
+    'ldap_base': 'dc=ad,dc=example,dc=com',
+    'ldap_server_name': 'dc1.ad.example.com',
+    'kerberos_realm': 'AD.EXAMPLE.COM',
+    # ldap_master intentionally absent: on a Samba DC it is empty.
+}
+
+
+def test_samba_dc_does_not_require_ldap_master(monkeypatch):
+    monkeypatch.setattr(state_module, 'machine_secret_fingerprint', lambda *a, **k: 'fp')
+    state = MachineState(
+        ucr_variables=dict(SAMBA_UCR), machine_secret_fingerprint='fp', is_samba_dc=True
+    )
+    assert state_module.has_cached_dc_data(state) is True
+    assert state_module.staleness_reasons(state, JoinConfig(domain='ad.example.com')) == []
+
+
+def test_non_samba_dc_still_requires_ldap_master(monkeypatch):
+    monkeypatch.setattr(state_module, 'machine_secret_fingerprint', lambda *a, **k: 'fp')
+    state = MachineState(
+        ucr_variables=dict(SAMBA_UCR), machine_secret_fingerprint='fp', is_samba_dc=False
+    )
+    reasons = state_module.staleness_reasons(state, JoinConfig(domain='ad.example.com'))
+    assert any('ldap_master' in r for r in reasons)

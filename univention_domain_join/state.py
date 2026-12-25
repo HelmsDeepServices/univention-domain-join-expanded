@@ -140,12 +140,19 @@ def read_machine_secret(secret_path: str = MACHINE_SECRET_PATH) -> Optional[str]
 
 
 # UCR values a local-only (no-credentials) run needs to converge the machine
-# without contacting the DC.
-REQUIRED_UCR = ('domainname', 'ldap_base', 'ldap_server_name', 'kerberos_realm', 'ldap_master')
+# without contacting the DC. ``ldap_master`` is only required for a non-Samba
+# DC: on a Samba DC the master is the DC itself and ``ldap_master`` is empty
+# (the join steps use ``ldap_server_name`` in that case).
+REQUIRED_UCR = ('domainname', 'ldap_base', 'ldap_server_name', 'kerberos_realm')
+REQUIRED_UCR_NON_SAMBA = REQUIRED_UCR + ('ldap_master',)
+
+
+def _required_ucr(state: 'MachineState') -> tuple:
+    return REQUIRED_UCR if state.is_samba_dc else REQUIRED_UCR_NON_SAMBA
 
 
 def has_cached_dc_data(state: 'MachineState') -> bool:
-    return all(state.ucr_variables.get(name) for name in REQUIRED_UCR)
+    return all(state.ucr_variables.get(name) for name in _required_ucr(state))
 
 
 def staleness_reasons(state: 'MachineState', config: Any) -> List[str]:
@@ -158,7 +165,7 @@ def staleness_reasons(state: 'MachineState', config: Any) -> List[str]:
     machine secret, or a different domain.
     """
     reasons: List[str] = []
-    missing = [name for name in REQUIRED_UCR if not state.ucr_variables.get(name)]
+    missing = [name for name in _required_ucr(state) if not state.ucr_variables.get(name)]
     if missing:
         reasons.append(
             'no cached UCS data (%s); an interactive run is required' % (', '.join(missing),)
