@@ -10,6 +10,7 @@ privileged work itself.
 """
 
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -30,7 +31,13 @@ class DialogError(Exception):
 
 
 class Dialog:
-    """Thin wrapper around ``dialog`` (or ``whiptail`` when dialog is missing)."""
+    """Thin wrapper around ``dialog`` (or ``whiptail`` when dialog is missing).
+
+    The widget must be drawn on the real terminal, so stdin/stdout/stderr are
+    left connected to the terminal and only the *result* is captured: ``dialog``
+    writes it to a dedicated ``--output-fd`` pipe, ``whiptail`` to stderr.
+    Piping stdout/stderr would swallow the UI and look like a hang.
+    """
 
     def __init__(self) -> None:
         if shutil.which('dialog'):
@@ -43,12 +50,36 @@ class Dialog:
             )
 
     def _run(self, args: List[str]) -> Tuple[int, str]:
-        process = subprocess.run(
-            [self.binary] + args,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-        )
-        output = process.stdout.decode('utf-8', 'replace')
+        if self.binary == 'dialog':
+            return self._run_dialog(args)
+        return self._run_whiptail(args)
+
+    def _run_dialog(self, args: List[str]) -> Tuple[int, str]:
+        read_fd, write_fd = os.pipe()
+        try:
+            process = subprocess.run(
+                [self.binary, '--output-fd', str(write_fd)] + args,
+                pass_fds=(write_fd,),
+                close_fds=True,
+            )
+        finally:
+            os.close(write_fd)
+        with os.fdopen(read_fd, 'r', encoding='utf-8', errors='replace') as handle:
+            output = handle.read()
+        if process.returncode == 255:
+            raise KeyboardInterrupt()
+        return process.returncode, output
+
+    def _run_whiptail(self, args: List[str]) -> Tuple[int, str]:
+        # whiptail draws on the terminal and writes the result to stderr, so only
+        # stderr is captured (to a temporary file) and stdout stays on the tty.
+        with tempfile.TemporaryFile('w+', encoding='utf-8') as errfile:
+            process = subprocess.run(
+                [self.binary] + args,
+                stderr=errfile,
+            )
+            errfile.seek(0)
+            output = errfile.read()
         if process.returncode == 255:
             raise KeyboardInterrupt()
         return process.returncode, output
@@ -90,7 +121,9 @@ class Dialog:
         code, output = self._run(args)
         if code != 0:
             return None
-        return [tag.strip('"') for tag in output.split() if tag.strip('"')]
+        # dialog/whiptail quote each selected tag (which may contain spaces), so
+        # split shell-style rather than on whitespace.
+        return shlex.split(output)
 
 
 def load_config() -> JoinConfig:
