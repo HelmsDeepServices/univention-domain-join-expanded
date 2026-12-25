@@ -87,30 +87,6 @@ def resolve_dc_ip(config: config_module.JoinConfig, state: state_module.MachineS
     return dc_ip
 
 
-def adopt_state(config: config_module.JoinConfig, state: state_module.MachineState) -> state_module.MachineState:
-    """Synthesize state for a machine joined by an older version of the tool.
-
-    Nothing on the DC is touched and ``/etc/machine.secret`` is not rotated; the
-    local configuration files are inspected to reconstruct what was applied.
-    """
-    from univention_domain_join.utils.domain import get_master_ip_through_dns, get_ucs_domainname
-
-    if not config.domain:
-        config.domain = get_ucs_domainname()
-    if not config.dc_ip and config.domain:
-        config.dc_ip = get_master_ip_through_dns(config.domain)
-
-    state.joined = True
-    state.machine_secret_fingerprint = state_module.machine_secret_fingerprint()
-    state.ucr_variables.setdefault('domainname', config.domain)
-    state.ucr_variables.setdefault('dc_ip', config.dc_ip)
-
-    applied = config.to_dict()
-    state.applied_config = applied
-    state.config_schema_version = config.schema_version
-    return state
-
-
 def apply_config(
     config: config_module.JoinConfig,
     state: state_module.MachineState,

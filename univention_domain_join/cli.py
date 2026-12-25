@@ -17,6 +17,7 @@ import os
 import sys
 from typing import Dict, List, Optional
 
+from univention_domain_join import adopt as adopt_module
 from univention_domain_join import config as config_module
 from univention_domain_join import runner
 from univention_domain_join import state as state_module
@@ -115,7 +116,9 @@ def build_config(args: argparse.Namespace) -> JoinConfig:
     if args.force_ucs_dns:
         overrides['force_ucs_dns'] = True
 
-    config, overridden = config_module.apply_overrides(config, overrides)
+    # --adopt fills in domain/DC from the joined machine, so validation is
+    # deferred until after adoption.
+    config, overridden = config_module.apply_overrides(config, overrides, validate=not args.adopt)
     if overridden:
         logging.getLogger('debugging').debug('Command line overrides: %r', overridden)
     return config
@@ -127,6 +130,7 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     )
     parser.add_argument('--config', metavar='FILE', help='Configuration file (default: %s)' % (config_module.DEFAULT_CONFIG_PATH,))
     parser.add_argument('--save-config', metavar='FILE', help='Validate the configuration and write it to FILE (default with --config: FILE)')
+    parser.add_argument('--show-config', action='store_true', help='Print the effective configuration (INI) to stdout and exit; usable to read a root-owned config file')
     parser.add_argument('--adopt', action='store_true', help='Adopt an already joined machine without contacting the DC')
     parser.add_argument('--check', action='store_true', help='Only report drift; exit non-zero if changes are needed')
     parser.add_argument('--dry-run', action='store_true', help='Show what would be changed without changing anything')
@@ -152,12 +156,31 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def show_config(args: argparse.Namespace) -> int:
+    """Print the effective configuration as INI on stdout.
+
+    Used by the TUI/GUI to prefill their forms from the root-owned config file
+    without granting them read access to it: they run the CLI through
+    ``sudo``/``pkexec`` and parse the output.
+    """
+    try:
+        config = build_config(args)
+    except (config_module.ConfigError, FileNotFoundError) as exc:
+        print('Invalid configuration: %s' % (exc,), file=sys.stderr)
+        return USAGE
+    sys.stdout.write(config_module.render(config))
+    return OK
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     args = parse_args(argv)
 
     if args.check and args.dry_run:
         print('--check and --dry-run are mutually exclusive.', file=sys.stderr)
         return USAGE
+
+    if args.show_config:
+        return show_config(args)
 
     # Writing a config file to an arbitrary path does not need root; everything
     # that reads or writes the system configuration/state does.
@@ -188,14 +211,21 @@ def main(argv: Optional[List[str]] = None) -> int:
         return ERROR
 
     if args.adopt:
-        state = runner.adopt_state(config, state)
+        try:
+            config, state = adopt_module.adopt(config, state)
+        except adopt_module.AdoptError as exc:
+            userinfo_logger.critical('Adoption failed: %s', exc)
+            return ERROR
         try:
             config_module.save(config, config_target)
             state_module.save(state)
         except (config_module.ConfigError, OSError, state_module.StateError) as exc:
             userinfo_logger.critical('Adoption failed: %s', exc)
             return ERROR
-        userinfo_logger.info('Adopted the existing domain join; wrote %s and the state file.', config_target)
+        userinfo_logger.info(
+            'Adopted the existing domain join (machine DN %s).', state.machine_dn or '(unknown)'
+        )
+        userinfo_logger.info('Wrote %s and the state file; run --check to confirm convergence.', config_target)
         return OK
 
     if args.save_config:

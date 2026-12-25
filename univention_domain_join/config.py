@@ -12,6 +12,7 @@ for user intent and can be refreshed independently.
 """
 
 import configparser
+import io
 import os
 import tempfile
 from dataclasses import asdict, dataclass, fields
@@ -134,20 +135,29 @@ def load(path: Optional[str] = None) -> JoinConfig:
     """Load and validate the configuration file at *path*."""
     if not os.path.isfile(path):
         raise FileNotFoundError(path)
+    try:
+        with open(path, encoding='utf-8') as handle:
+            text = handle.read()
+    except OSError as exc:
+        raise ConfigError('cannot read %s: %s' % (path, exc))
+    return from_ini(text, source=path)
+
+
+def from_ini(text: str, source: str = '<config>') -> JoinConfig:
+    """Parse, migrate and validate configuration INI *text*."""
     parser = configparser.ConfigParser(interpolation=None)
     parser.optionxform = str  # type: ignore[assignment]
     try:
-        with open(path, encoding='utf-8') as handle:
-            parser.read_file(handle)
-    except (OSError, configparser.Error) as exc:
-        raise ConfigError('cannot read %s: %s' % (path, exc))
+        parser.read_file(io.StringIO(text))
+    except configparser.Error as exc:
+        raise ConfigError('cannot parse %s: %s' % (source, exc))
 
     raw = _parser_to_dict(parser)
     schema_version = int(raw.get('schema_version', SCHEMA_VERSION))
     if schema_version > SCHEMA_VERSION:
         raise ConfigError(
-            'config %s uses schema version %d, but this version only understands %d'
-            % (path, schema_version, SCHEMA_VERSION)
+            '%s uses schema version %d, but this version only understands %d'
+            % (source, schema_version, SCHEMA_VERSION)
         )
     config = JoinConfig.from_dict(raw)
     config = migrate(config)
@@ -202,6 +212,11 @@ def _render(parser: configparser.ConfigParser) -> str:
     buffer = StringIO()
     parser.write(buffer)
     return buffer.getvalue()
+
+
+def render(config: JoinConfig) -> str:
+    """Return the INI text for *config* without writing it to disk."""
+    return _render(_dict_to_parser(config))
 
 
 def _dict_to_parser(config: JoinConfig) -> configparser.ConfigParser:
@@ -281,11 +296,17 @@ def _to_int(value: Any) -> int:
         raise ConfigError('invalid integer %r' % (value,))
 
 
-def apply_overrides(config: JoinConfig, overrides: Dict[str, Optional[Any]]) -> Tuple[JoinConfig, Dict[str, Any]]:
+def apply_overrides(
+    config: JoinConfig,
+    overrides: Dict[str, Optional[Any]],
+    validate: bool = True,
+) -> Tuple[JoinConfig, Dict[str, Any]]:
     """Return a copy of *config* with explicit (non-``None``) values applied.
 
     The second return value is the set of keys that were overridden, so callers
     can log which values came from the command line instead of the file.
+    Pass ``validate=False`` when the values will be filled in later (e.g. by
+    ``--adopt``, which reconstructs the domain from ``sssd.conf``).
     """
     data = config.to_dict()
     overridden: Dict[str, Any] = {}
@@ -297,5 +318,6 @@ def apply_overrides(config: JoinConfig, overrides: Dict[str, Optional[Any]]) -> 
         data[key] = value
         overridden[key] = value
     result = JoinConfig.from_dict(data)
-    result.validate()
+    if validate:
+        result.validate()
     return result, overridden

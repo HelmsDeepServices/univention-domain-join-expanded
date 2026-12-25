@@ -69,20 +69,41 @@ def test_save_config_flag_compat(tmp_path, isolate):
 
 
 def test_adopt_writes_config_and_state(tmp_path, isolate, monkeypatch):
-    from univention_domain_join import runner
+    from univention_domain_join import adopt
 
     monkeypatch.setattr(cli, 'check_if_run_as_root', lambda: None)
-    monkeypatch.setattr(runner, 'check_distribution', lambda: (_ for _ in ()).throw(AssertionError('no DC')))
+    sssd = tmp_path / 'sssd.conf'
+    sssd.write_text(
+        '[sssd]\ndomains = EXAMPLE.COM\n'
+        '[domain/EXAMPLE.COM]\n'
+        'krb5_realm = EXAMPLE.COM\n'
+        'krb5_server = dc1.example.com\n'
+        'krb5_kpasswd = dc1.example.com\n'
+        'ldap_uri = ldap://dc1.example.com:7389\n'
+        'ldap_search_base = dc=example,dc=com\n'
+        'ldap_default_bind_dn = cn=client,cn=computers,dc=example,dc=com\n'
+    )
+    monkeypatch.setattr(adopt, 'SSSD_CONF', str(sssd))
     config_path = str(tmp_path / 'config.ini')
     rc = cli.main([
         '--adopt',
         '--save-config', config_path,
-        '--domain', 'example.com',
-        '--dc-ip', '10.0.0.4',
         '--logfile', isolate,
     ])
     assert rc == OK
     assert os.path.exists(config_path)
+    loaded = config_module.load(config_path)
+    assert loaded.domain == 'example.com'
     saved_state = state_module.load(str(tmp_path / 'state.json'))
     assert saved_state.joined is True
-    assert saved_state.applied_config['domain'] == 'example.com'
+    assert saved_state.machine_dn == 'cn=client,cn=computers,dc=example,dc=com'
+
+
+def test_adopt_without_sssd_fails_cleanly(tmp_path, isolate, monkeypatch):
+    from univention_domain_join import adopt
+
+    monkeypatch.setattr(cli, 'check_if_run_as_root', lambda: None)
+    monkeypatch.setattr(adopt, 'SSSD_CONF', str(tmp_path / 'missing-sssd.conf'))
+    rc = cli.main(['--adopt', '--logfile', isolate])
+    assert rc != OK
+    assert not os.path.exists(str(tmp_path / 'state.json'))
