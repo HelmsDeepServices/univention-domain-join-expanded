@@ -51,6 +51,11 @@ fi
 
 mkdir -p "$REPO_DIR"
 
+# GitHub Pages runs Jekyll on branch deployments unless .nojekyll is present.
+# Jekyll would otherwise ignore dotfiles/underscore paths and process the tree;
+# for an apt repository the files must be served verbatim.
+: > "$REPO_DIR/.nojekyll"
+
 built_any=0
 for dist in $DISTS; do
     src="$OUT_DIR/$dist"

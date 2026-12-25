@@ -162,11 +162,13 @@ jobs:
           set -eu
           remote="https://x-access-token:${TOKEN}@github.com/${REPO}.git"
           if git ls-remote --exit-code --heads "$remote" gh-pages >/dev/null 2>&1; then
+            echo "gh-pages exists; cloning it to extend the repository."
             git clone --branch gh-pages --depth 1 "$remote" public
           else
+            echo "gh-pages does not exist yet; initialising an orphan gh-pages tree."
             mkdir -p public
             git -C public init -q
-            git -C public checkout -q -b gh-pages
+            git -C public symbolic-ref HEAD refs/heads/gh-pages
             git -C public remote add origin "$remote"
           fi
 
