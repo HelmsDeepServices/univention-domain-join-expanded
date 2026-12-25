@@ -15,8 +15,26 @@ All four replace the official `univention-domain-join` packages: they declare
 `Provides`/`Conflicts`/`Replaces` and use epoch `1` so they compare newer than
 upstream `1.0-30`.
 
-> Scope: the release pipeline currently builds and publishes **Debian only**
-> (bookworm, trixie). RPM/RHEL and Ubuntu publishing will be added later.
+Installing any of ours removes the **whole** official set, not just the matching
+piece. The official packages form a chain (`univention-domain-join` GUI →
+`univention-domain-join-cli` → `python3-univention-domain-join`), so replacing
+only part of it would leave a dangling dependency. To force a clean, atomic
+replacement:
+
+- our **lib** declares `Breaks: univention-domain-join-cli (<< 1:0~),
+  univention-domain-join (<< 1:0~)`;
+- our **cli** declares `Breaks: univention-domain-join (<< 1:0~)` (so removing the
+  official CLI also removes the official GUI that depends on it);
+- our **gui** `Provides`/`Conflicts`/`Replaces: univention-domain-join`.
+
+The `<< 1:0~` version bound is deliberate: a **versioned** `Breaks` matches only
+real packages (the official ones, at epoch 0), never our own GUI, which merely
+`Provides: univention-domain-join` at epoch 1. So installing our CLI removes the
+official GUI without breaking our own.
+
+> Scope: the release pipeline currently builds and publishes **Debian 12/13 and
+> Ubuntu 22.04/24.04** (Ubuntu 26.04 once released). RPM/RHEL publishing is still
+> to be added.
 
 > Tested vs intended: the **CLI** and **TUI** packages are tested end to end on
 > Debian 12/13 (install, join, `--check`, reboot, in-place `apt upgrade`). The
@@ -214,9 +232,10 @@ These are known gaps, tracked for later work; nothing here is claimed to work ye
   files (e.g. `ntpsec-ntpdate`, `heimdal-clients`) are Debian-specific.
 - **GUI validation** — the Qt GUI is packaged and intended to run unprivileged
   through `pkexec`, but has not been launched/tested.
-- **Official-package replacement** — installing these packages over the upstream
-  `univention-domain-join` is untested; the `Provides`/`Conflicts`/`Replaces` +
-  epoch metadata is in place but unproven in a live upgrade.
+- **Official-package replacement** — the `Provides`/`Conflicts`/`Replaces`/
+  `Breaks` + epoch metadata now replaces the whole official set atomically (see
+  above), but this has not been exercised in a live upgrade from the official
+  packages yet.
 - **Repository retention/GC** — old `.deb`s are never pruned; the `pool/` grows
   unbounded and every publish rewrites `Packages` over the full history.
 

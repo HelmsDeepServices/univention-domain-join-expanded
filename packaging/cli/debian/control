@@ -31,3 +31,4 @@ Description: Join a Linux client into an UCS domain (command line)
 Provides: univention-domain-join-cli
 Conflicts: univention-domain-join-cli
 Replaces: univention-domain-join-cli
+Breaks: univention-domain-join (<< 1:0~)
