@@ -224,3 +224,34 @@ def test_install_copy_is_idempotent_and_detects_drift(tmp_path):
     assert drift.changed is True
     # check mode must not modify the destination
     assert destination.read_text() == '#!/bin/sh\necho one\n'
+
+
+def test_atomic_write_preserves_existing_mode(tmp_path):
+    """Shared files like /etc/nsswitch.conf must keep their mode (0644), or glibc
+    cannot read them as a normal user and never consults SSSD."""
+    path = tmp_path / 'nsswitch.conf'
+    path.write_text('passwd: files\n')
+    os.chmod(path, 0o644)
+
+    files = managed.ManagedFiles()
+    files.rewrite(str(path), lambda c: c.replace('files', 'files sss'))
+    assert (os.stat(path).st_mode & 0o777) == 0o644
+    assert 'sss' in path.read_text()
+
+
+def test_write_block_preserves_existing_mode(tmp_path):
+    path = tmp_path / 'sshd_config'
+    path.write_text('Port 22\n')
+    os.chmod(path, 0o644)
+
+    files = managed.ManagedFiles()
+    with files.feature('ssh'):
+        files.write_block(str(path), 'ssh', ['AuthorizedKeysCommand /x'])
+    assert (os.stat(path).st_mode & 0o777) == 0o644
+
+
+def test_atomic_write_new_file_is_world_readable(tmp_path):
+    path = tmp_path / 'new.conf'
+    files = managed.ManagedFiles()
+    files.rewrite(str(path), lambda c: 'created\n')
+    assert (os.stat(path).st_mode & 0o777) == 0o644

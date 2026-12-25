@@ -21,6 +21,7 @@ so disabled features can be reverted on a later run.
 import logging
 import os
 import re
+import stat
 import tempfile
 from contextlib import contextmanager
 from typing import Callable, Dict, Iterator, List, Optional, Tuple
@@ -36,13 +37,36 @@ def _markers(key: str) -> Tuple[str, str]:
 
 
 def _atomic_write(path: str, content: str) -> None:
+    """Atomically replace *path* with *content*, preserving its mode and owner.
+
+    ``tempfile.mkstemp`` creates files with mode 0600. Writing through a temp
+    file and ``os.replace``-ing it would silently downgrade a shared file such
+    as ``/etc/nsswitch.conf`` to root-only, which breaks name lookups for every
+    normal user (glibc then cannot read the file and never consults SSSD). Copy
+    the existing file's mode and ownership onto the temp file before the swap;
+    for a new file fall back to 0644.
+    """
     directory = os.path.dirname(path) or '.'
     if directory and not os.path.isdir(directory):
         os.makedirs(directory, exist_ok=True)
+
+    try:
+        existing_stat = os.stat(path)
+        mode = stat.S_IMODE(existing_stat.st_mode)
+        uid, gid = existing_stat.st_uid, existing_stat.st_gid
+    except OSError:
+        mode, uid, gid = 0o644, None, None
+
     descriptor, temporary_path = tempfile.mkstemp(prefix='.domain-join-', dir=directory)
     try:
         with os.fdopen(descriptor, 'w', encoding='utf-8') as handle:
             handle.write(content)
+        os.chmod(temporary_path, mode)
+        if uid is not None and gid is not None and os.geteuid() == 0:
+            try:
+                os.chown(temporary_path, uid, gid)
+            except OSError:
+                pass
         os.replace(temporary_path, path)
     except BaseException:
         try:
@@ -356,10 +380,22 @@ class ManagedFiles:
             os.makedirs(directory, exist_ok=True)
         with open(source, 'rb') as handle:
             data = handle.read()
+        try:
+            existing_stat = os.stat(path)
+            mode = stat.S_IMODE(existing_stat.st_mode)
+            uid, gid = existing_stat.st_uid, existing_stat.st_gid
+        except OSError:
+            mode, uid, gid = 0o644, None, None
         descriptor, temporary_path = tempfile.mkstemp(prefix='.domain-join-', dir=directory)
         try:
             with os.fdopen(descriptor, 'wb') as handle:
                 handle.write(data)
+            os.chmod(temporary_path, mode)
+            if uid is not None and gid is not None and os.geteuid() == 0:
+                try:
+                    os.chown(temporary_path, uid, gid)
+                except OSError:
+                    pass
             os.replace(temporary_path, path)
         except BaseException:
             try:
