@@ -174,14 +174,33 @@ signing-key secrets.
 The release pipeline currently covers **Debian (bookworm, trixie)**. RPM/RHEL and
 Ubuntu packaging will follow.
 
+The simplest install is the keyring bootstrap package, which adds the repository
+signing key and source for you:
+
 ```shell
-# Debian 12/13: add the repository once, then install (see doc/packaging.md for the key step)
+base=https://helmsdeepservices.github.io/univention-domain-join-expanded
+# download, verify checksum and fingerprint (see doc/packaging.md), then:
+sudo apt install ./domain-join-expanded-keyring_<version>_all.deb
+sudo apt update
 sudo apt install univention-domain-join-expanded-cli      # CLI
 sudo apt install univention-domain-join-expanded-tui      # + dialog TUI
 sudo apt install univention-domain-join-expanded-gui      # + Qt GUI (pkexec)
 ```
 
 After the repository is configured, updates arrive with normal `apt upgrade`.
+
+### Signing key fingerprint
+
+Verify the keyring package's key against this fingerprint before trusting it
+(the full procedure is in [doc/packaging.md](doc/packaging.md)):
+
+```
+Signing key fingerprint: <FILL IN the fingerprint printed by
+`bootstrap/domain-join-expanded.fingerprint` after the first publish>
+```
+
+This value lives in git (not only on the Pages CDN), so it is an independent
+anchor for the one-time trust decision.
 
 ## From source in a virtual environment
 

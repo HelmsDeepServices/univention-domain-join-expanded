@@ -44,8 +44,9 @@ DIST=bookworm packaging/build-deb.sh lib   # -> out/bookworm/*.deb
   (debian:13) inside Docker, uploads `deb-<dist>` artifacts.
 - **publish** — on a `v*` tag (or a manual run with *publish* checked): downloads
   the artifacts, restores the existing `gh-pages` tree, regenerates the signed
-  indexes additively, and pushes to `gh-pages`. The publish job depends on
-  `lint` and `build`, so a failing test or build skips publishing.
+  indexes additively, builds the keyring bootstrap package, and pushes to
+  `gh-pages`. The publish job depends on `lint` and `build`, so a failing test or
+  build skips publishing.
 
 ### Versioning
 
@@ -77,7 +78,10 @@ dists/<codename>/InRelease            (when signed)
 dists/<codename>/Release.gpg          (when signed)
 dists/<codename>/main/binary-amd64/Packages(.gz)
 pool/<codename>/*.deb
-domain-join-expanded.asc              (public signing key)
+domain-join-expanded.asc              (public signing key, armored)
+bootstrap/domain-join-expanded-keyring_<ver>_all.deb   (keyring + sources)
+bootstrap/domain-join-expanded-keyring_<ver>_all.deb.sha256
+bootstrap/domain-join-expanded.fingerprint
 .nojekyll                             (stops GitHub Pages running Jekyll)
 ```
 
@@ -108,7 +112,43 @@ that pin the old key keep working until they update their keyring.
 GitHub Pages serves the repository from the project subpath, e.g.
 `https://<owner>.github.io/univention-domain-join-expanded/`.
 
-apt (signed):
+### Recommended: the keyring bootstrap package
+
+The pipeline publishes `domain-join-expanded-keyring` under `bootstrap/`. It
+installs the repository signing key into `/usr/share/keyrings/` and adds an apt
+`.sources` file that pins that key with `Signed-By`, so after installing it once,
+apt verifies every repository signature automatically and no further key
+handling is needed.
+
+```sh
+base=https://<owner>.github.io/univention-domain-join-expanded
+# 1. Download the keyring package and its checksum/fingerprint
+curl -fsSLO "$base/bootstrap/domain-join-expanded-keyring_<version>_all.deb"
+curl -fsSLO "$base/bootstrap/domain-join-expanded-keyring_<version>_all.deb.sha256"
+curl -fsSL  "$base/bootstrap/domain-join-expanded.fingerprint" -o /tmp/kr.fpr
+
+# 2. Verify the download and the signing key BEFORE trusting it
+sha256sum -c domain-join-expanded-keyring_<version>_all.deb.sha256
+#    Compare this fingerprint against the one published in the project README
+#    (which lives in git, independent of the Pages CDN):
+cat /tmp/kr.fpr
+dpkg-deb -x domain-join-expanded-keyring_<version>_all.deb /tmp/kr
+gpg --show-keys --with-fingerprint /tmp/kr/usr/share/keyrings/domain-join-expanded.gpg
+
+# 3. Install it, then install the tools
+sudo apt install ./domain-join-expanded-keyring_<version>_all.deb
+sudo apt update
+sudo apt install univention-domain-join-expanded-cli
+```
+
+The fingerprint check is the one step that anchors trust: the package's own
+signature cannot be verified by the key it is installing, so you compare the key
+fingerprint against the value in the git README (or the GitHub release notes).
+After that, `apt` does all verification for you.
+
+### Manual alternative
+
+If you prefer not to install the keyring package, add the key and source by hand:
 
 ```sh
 base=https://<owner>.github.io/univention-domain-join-expanded
@@ -151,10 +191,16 @@ These are known gaps, tracked for later work; nothing here is claimed to work ye
 - **Official-package replacement** — installing these packages over the upstream
   `univention-domain-join` is untested; the `Provides`/`Conflicts`/`Replaces` +
   epoch metadata is in place but unproven in a live upgrade.
-- **Keyring distribution** — there is no signed keyring package; clients fetch
-  the `.asc` and add it by hand (see above).
 - **Repository retention/GC** — old `.deb`s are never pruned; the `pool/` grows
   unbounded and every publish rewrites `Packages` over the full history.
-- **Signature verification of the import** — `curl | tee` fetches the key over
-  HTTPS only; there is no out-of-band fingerprint check.
+
+Done and shipped:
+
+- **Keyring distribution** — `packaging/build-keyring-deb.sh` builds a
+  `domain-join-expanded-keyring` package (dearmored key + a `Signed-By`-pinned
+  `.sources` file), published under `bootstrap/` by the pipeline.
+- **Out-of-band fingerprint verification** — the pipeline publishes the key
+  fingerprint (`bootstrap/domain-join-expanded.fingerprint`) and a `.sha256` of
+  the keyring package; the README carries the authoritative fingerprint in git,
+  so users can verify the key before trusting it (see Client setup above).
 

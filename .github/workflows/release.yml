@@ -189,6 +189,36 @@ jobs:
         run: |
           sh packaging/publish-apt-repo.sh
 
+      - name: Build keyring bootstrap package
+        env:
+          GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
+          REPO_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+          DISTS: bookworm trixie
+        run: |
+          set -eu
+          if [ -z "${GPG_KEY_ID}" ]; then
+            echo "No GPG_KEY_ID secret; skipping keyring package."
+            exit 0
+          fi
+          version="${GITHUB_REF_NAME#v}"
+          case "$version" in
+            [0-9]*) : ;;
+            *) version="0.0.0" ;;
+          esac
+          key="$(mktemp --suffix=.asc)"
+          gpg --armor --export "$GPG_KEY_ID" > "$key"
+          PUBLIC_KEY_ASC="$key" \
+          REPO_URL="$REPO_URL" \
+          DISTS="$DISTS" \
+          OUT_DIR="$GITHUB_WORKSPACE/keyring-out" \
+          VERSION="$version" \
+            sh packaging/build-keyring-deb.sh
+          # Publish the bootstrap package, its checksum and the fingerprint.
+          mkdir -p public/bootstrap
+          cp keyring-out/*.deb public/bootstrap/
+          cp keyring-out/*.sha256 public/bootstrap/
+          cp keyring-out/domain-join-expanded.fingerprint public/bootstrap/
+
       - name: Commit and push gh-pages
         run: |
           set -eu
