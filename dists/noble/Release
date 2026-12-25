@@ -1,0 +1,24 @@
+Architectures: amd64
+Codename: noble
+Components: main
+Date: Fri, 25 Dec 2026 21:11:05 +0000
+Description: Univention Domain Join Expanded packages for noble
+Label: univention-domain-join-expanded
+Origin: Univention Domain Join Expanded
+Suite: noble
+MD5Sum:
+ fa5df30012dfa675292fff5cbaf5c845              248 Release
+ dd337007e87d884379bef368453236ec             4158 main/binary-amd64/Packages
+ 83aaeac2fd640c6c07aab52ac29cc36d             1567 main/binary-amd64/Packages.gz
+SHA1:
+ f9320b0ed3ecb268b505738db867ef79a409a1eb              248 Release
+ 029c415b635d0ecc394c1eea3c6787435b075b37             4158 main/binary-amd64/Packages
+ 4d06c3c1b4449c6aa7bf5f1173e5794825543c7b             1567 main/binary-amd64/Packages.gz
+SHA256:
+ 97d843d864ac625fd13c2252fb8880020042b7d20281e9544f21699be1760068              248 Release
+ dcc3c3a61e05a0e73b574cd6ba890add5036ff30c21056fc536e78d78fab0fb0             4158 main/binary-amd64/Packages
+ 1a7dca4176436e4fa984ae9cfe9f0817f10c59bd2527ded7bf81462250ba4fbc             1567 main/binary-amd64/Packages.gz
+SHA512:
+ a69e76158ab993a7ede2b4d5793e251e90950032495a4e6a6464cdff7fdaf2222b77402aba4b96896b221c146924ab891905ea3ae46ececf0d11c59e75789b32              248 Release
+ f060c64d4c60cb8620e99373a1aff06fafec1c66fc3170427c00ed74bd8194d592b02a2b3e157f777699c0ae6514d9490f9d1a3f579c8b041017e1daf6b45b6f             4158 main/binary-amd64/Packages
+ e6ab3cbe2d8e2f9dfb202127049208f10dd0ca1f98cafe2247c5c06cdfe2ca4aba100e62f3f88a0e99a6d4b3150fcfda5b454200370643698a75f8fb588bfda5             1567 main/binary-amd64/Packages.gz

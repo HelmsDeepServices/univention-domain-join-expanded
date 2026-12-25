@@ -1,0 +1,43 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Architectures: amd64
+Codename: jammy
+Components: main
+Date: Fri, 25 Dec 2026 21:11:04 +0000
+Description: Univention Domain Join Expanded packages for jammy
+Label: univention-domain-join-expanded
+Origin: Univention Domain Join Expanded
+Suite: jammy
+MD5Sum:
+ eb3cd0dd2c25de3fb8359d7e96400172              248 Release
+ f4cf1ece8b215f26759e409c9f4b6659             4158 main/binary-amd64/Packages
+ 849873be47c966d82dbc2835143b7915             1568 main/binary-amd64/Packages.gz
+SHA1:
+ 61b644c0d0445bf136da3d55d1f8887e1debd731              248 Release
+ 6a01061144b129139cf25809da63b1d5bc613aa1             4158 main/binary-amd64/Packages
+ b27170a7b81bd332728978a18aed303bb2d56aac             1568 main/binary-amd64/Packages.gz
+SHA256:
+ 50720dcfd2950f6741c7782d7537ebf130b23f8b9b179380e8ce91e517633250              248 Release
+ ea71797d2f44a38356912e9053c7c292a70cdef400ad4658084cec7ebcd8d5c1             4158 main/binary-amd64/Packages
+ 2f036952fde469b3da5ad952162df46b5a920c2b1f9b2d3ee75dd8488050d42b             1568 main/binary-amd64/Packages.gz
+SHA512:
+ f74c25898ddca17d2056f7ff214abfe00c6192cd430dc5daaa010fb534914799e600523f0c2b57d0a2131366feee7eeadf07fd1d293b3cec476d16241a4676a5              248 Release
+ 49bf657ddb70577a4e8084839e1bf0b4c03bba468673cea6eacc2080a68f3f09ac92c6e10cfdce29d65da40cdf6f85abc7d463c70371d3f63f06c9acd8aede2a             4158 main/binary-amd64/Packages
+ 47a412e83f137d7411054b85ae0ac8d961ae00a0ab1a9cf7d8c6cb28b84ccc6396a5308b56513be932b87121a7c241d0fb3fe0afec49a945dc52e43021e427ee             1568 main/binary-amd64/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iQIzBAEBCgAdFiEE12kqq9uWMfyQJkGZkPbG3vlI3pUFAmsu2+kACgkQkPbG3vlI
+3pUx4Q//U1TY76LfaI6jNSJTwt5UhwA7a1hvkz8oB1PITC3cBj+/NSbSNt4pANIO
+at8CH/cGLutb0E3xycz543TMA1tQG/ky8l3w1TjZk213Fs+BpWN3j4TKrG8Zq+jI
+qsTC/+H1vD47DMV4ucD/jbfzNWCFgxbhGHhLbLqPg8qEBb3uJsk1QQLhWC+onBCT
+3udmihptii1oww11UntRRGbWDpnii7Rqr0BeV2Zu/Wy6C43BvvSexlAygroEw5SM
+N0JC9NgNylt1wwQb/koniYdwpdO1ZPBvHdW1gPFaoMAWBkXFnmyTilfFA64YQl2x
+4TKrOqc/t94JmO7tK2BBv5gdtl0DV+RwwGmBvvC6J8dyNIEqnVtZkg+Vaqkz5AJj
+wgLzeRLUmWFv/36XQ9qI53UfBwlIySsV9mq7KK0NvzO9w+Dkdk8/9snn2lD5VIq+
+CSDlGCVEKUwNxIwBt+8i/Iw5NHItBakskEvjEBkxHOTl4GdYMWOYD9v5HJzEsyNS
+9fbIfq3P1m9UZzcDkbuM+0l/GhdO9vQzSPt+j4ofj3DC//lvrqhEnGTbOavRilbM
+LucvX++RuYb7aCGfmpE8Xkchcu/qK4ZJMbNJQ3XNinY/deBFHUHR/Ndisw4G5yP8
+I5uHCKgLZsg/bpHVhXulIS9YHFRCfmffSMAWls95EdQtZi5CFxA=
+=P8n5
+-----END PGP SIGNATURE-----
