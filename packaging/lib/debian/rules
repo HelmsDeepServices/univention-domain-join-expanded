@@ -5,5 +5,12 @@ export http_proxy=http://127.0.0.1:9
 %:
 	dh $@ --with python3 --buildsystem=pybuild
 
+# The console_scripts entry points are declared in setup.cfg for the venv
+# workflow, but the binaries are owned by the separate -cli/-tui/-gui packages.
+# Strip them here so the library package does not conflict with those.
+override_dh_auto_install:
+	dh_auto_install
+	rm -f debian/python3-univention-domain-join-expanded/usr/bin/univention-domain-join*
+
 override_dh_builddeb:
 	dh_builddeb -- -Zxz
