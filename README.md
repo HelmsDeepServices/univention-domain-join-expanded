@@ -180,7 +180,7 @@ signing key and source for you:
 ```shell
 base=https://helmsdeepservices.github.io/univention-domain-join-expanded
 # download, verify checksum and fingerprint (see doc/packaging.md), then:
-sudo apt install ./domain-join-expanded-keyring_<version>_all.deb
+sudo apt install ./domain-join-expanded-keyring_latest_all.deb
 sudo apt update
 sudo apt install univention-domain-join-expanded-cli      # CLI
 sudo apt install univention-domain-join-expanded-tui      # + dialog TUI

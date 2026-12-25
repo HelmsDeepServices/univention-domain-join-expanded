@@ -79,11 +79,19 @@ dists/<codename>/Release.gpg          (when signed)
 dists/<codename>/main/binary-amd64/Packages(.gz)
 pool/<codename>/*.deb
 domain-join-expanded.asc              (public signing key, armored)
-bootstrap/domain-join-expanded-keyring_<ver>_all.deb   (keyring + sources)
-bootstrap/domain-join-expanded-keyring_<ver>_all.deb.sha256
+bootstrap/domain-join-expanded-keyring_latest_all.deb   (stable name; keyring + sources)
+bootstrap/domain-join-expanded-keyring_<ver>_all.deb    (the versioned copy)
+bootstrap/domain-join-expanded-keyring_latest_all.deb.sha256
 bootstrap/domain-join-expanded.fingerprint
+bootstrap/index.html                  (directory listing, since Pages has none)
 .nojekyll                             (stops GitHub Pages running Jekyll)
 ```
+
+`bootstrap/domain-join-expanded-keyring_latest_all.deb` is a copy of the newest
+keyring package under a fixed name, so you never have to guess the version.
+GitHub Pages does not serve directory listings; open
+`$base/bootstrap/` in a browser to see the generated `index.html` listing the
+available files.
 
 The publisher is **additive**: it copies new `.deb`s into `pool/<codename>` and
 regenerates `Packages` from everything present, so older versions remain
@@ -123,20 +131,20 @@ handling is needed.
 ```sh
 base=https://<owner>.github.io/univention-domain-join-expanded
 # 1. Download the keyring package and its checksum/fingerprint
-curl -fsSLO "$base/bootstrap/domain-join-expanded-keyring_<version>_all.deb"
-curl -fsSLO "$base/bootstrap/domain-join-expanded-keyring_<version>_all.deb.sha256"
+curl -fsSLO "$base/bootstrap/domain-join-expanded-keyring_latest_all.deb"
+curl -fsSLO "$base/bootstrap/domain-join-expanded-keyring_latest_all.deb.sha256"
 curl -fsSL  "$base/bootstrap/domain-join-expanded.fingerprint" -o /tmp/kr.fpr
 
 # 2. Verify the download and the signing key BEFORE trusting it
-sha256sum -c domain-join-expanded-keyring_<version>_all.deb.sha256
+sha256sum -c domain-join-expanded-keyring_latest_all.deb.sha256
 #    Compare this fingerprint against the one published in the project README
 #    (which lives in git, independent of the Pages CDN):
 cat /tmp/kr.fpr
-dpkg-deb -x domain-join-expanded-keyring_<version>_all.deb /tmp/kr
+dpkg-deb -x domain-join-expanded-keyring_latest_all.deb /tmp/kr
 gpg --show-keys --with-fingerprint /tmp/kr/usr/share/keyrings/domain-join-expanded.gpg
 
 # 3. Install it, then install the tools
-sudo apt install ./domain-join-expanded-keyring_<version>_all.deb
+sudo apt install ./domain-join-expanded-keyring_latest_all.deb
 sudo apt update
 sudo apt install univention-domain-join-expanded-cli
 ```

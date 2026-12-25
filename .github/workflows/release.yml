@@ -218,6 +218,25 @@ jobs:
           cp keyring-out/*.deb public/bootstrap/
           cp keyring-out/*.sha256 public/bootstrap/
           cp keyring-out/domain-join-expanded.fingerprint public/bootstrap/
+          # Stable, version-less aliases so clients never have to guess a
+          # version. GitHub Pages does not serve directory listings, so also
+          # write an index that links the files.
+          cp keyring-out/domain-join-expanded-keyring_*.deb \
+             public/bootstrap/domain-join-expanded-keyring_latest_all.deb
+          ( cd public/bootstrap && sha256sum domain-join-expanded-keyring_latest_all.deb \
+              > domain-join-expanded-keyring_latest_all.deb.sha256 )
+          {
+            echo '<!doctype html><meta charset="utf-8"><title>keyring bootstrap</title>'
+            echo '<h1>Univention Domain Join Expanded - keyring bootstrap</h1>'
+            echo "<p>Signing key fingerprint: <code>$(cat keyring-out/domain-join-expanded.fingerprint)</code></p>"
+            echo '<ul>'
+            for f in domain-join-expanded-keyring_latest_all.deb \
+                     domain-join-expanded-keyring_latest_all.deb.sha256 \
+                     domain-join-expanded.fingerprint; do
+              echo "<li><a href=\"$f\">$f</a></li>"
+            done
+            echo '</ul>'
+          } > public/bootstrap/index.html
 
       - name: Commit and push gh-pages
         run: |
