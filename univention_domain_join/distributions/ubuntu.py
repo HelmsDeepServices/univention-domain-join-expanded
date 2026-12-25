@@ -20,7 +20,7 @@ from univention_domain_join.dc import DcError, RequiresDcException
 from univention_domain_join.distributions import AbstractJoiner
 from univention_domain_join.exit_codes import REQUIRES_DC
 from univention_domain_join.join_steps.ntp_configurator import NtpConfigurator
-from univention_domain_join.state import machine_secret_fingerprint
+from univention_domain_join.state import DEFAULT_STATE_PATH, machine_secret_fingerprint
 from univention_domain_join.utils.general import name_is_resolvable
 
 userinfo_logger = logging.getLogger('userinfo')
@@ -174,6 +174,16 @@ class DebianJoiner(AbstractJoiner):
             machine = context.session.find_machine(context.state.admin_dn)
             if machine is not None:
                 context.state.machine_dn = machine['dn']
+            elif context.state.machine_dn:
+                # The cached DN is about to be used, but the object could not be
+                # found on the DC. Writing ldap/sssd config bound to a DN that
+                # does not exist would make domain lookups fail, so say so loudly.
+                userinfo_logger.warning(
+                    'The computer object for this host was not found on the DC, but a cached '
+                    'DN (%s) is recorded. If domain users cannot be resolved, remove the state '
+                    'file (%s) and re-run interactively to recreate the object.',
+                    context.state.machine_dn, DEFAULT_STATE_PATH,
+                )
         elif not context.state.machine_dn:
             raise RequiresDcException(
                 'The computer object is not known locally; an interactive run with domain '

@@ -131,6 +131,7 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser.add_argument('--config', metavar='FILE', help='Configuration file (default: %s)' % (config_module.DEFAULT_CONFIG_PATH,))
     parser.add_argument('--save-config', metavar='FILE', help='Validate the configuration and write it to FILE (default with --config: FILE)')
     parser.add_argument('--show-config', action='store_true', help='Print the effective configuration (INI) to stdout and exit; usable to read a root-owned config file')
+    parser.add_argument('--diagnose', nargs='?', const='', metavar='USER', help='Read-only: check that the machine can bind to the DC and resolve domain users; optionally test a specific USER against the login filter')
     parser.add_argument('--adopt', action='store_true', help='Adopt an already joined machine without contacting the DC')
     parser.add_argument('--check', action='store_true', help='Only report drift; exit non-zero if changes are needed')
     parser.add_argument('--dry-run', action='store_true', help='Show what would be changed without changing anything')
@@ -209,6 +210,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     except state_module.StateError as exc:
         userinfo_logger.critical('%s', exc)
         return ERROR
+
+    if args.diagnose is not None:
+        from univention_domain_join import diagnose as diagnose_module
+        result = diagnose_module.diagnose(config, state, user=args.diagnose or None)
+        print(result.report())
+        return OK if result.ok else ERROR
 
     if args.adopt:
         try:

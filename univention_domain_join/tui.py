@@ -180,9 +180,11 @@ def prompt_target(dialog: Dialog, config: JoinConfig) -> Optional[JoinConfig]:
     if not value:
         return config
     if value[0].isdigit() or ':' in value:
+        # An IP/hostname: update the DC address but keep any configured domain.
         config.dc_ip = value
-        config.domain = ''
     else:
+        # A domain name: update the domain and clear the DC address so it is
+        # resolved from the (possibly new) domain.
         config.domain = value
         config.dc_ip = ''
     return config
