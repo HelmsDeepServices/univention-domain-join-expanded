@@ -123,6 +123,20 @@ def apply_config(
         userinfo_logger.error('%s', exc)
         return ERROR, context
 
+    # A local-only run trusts cached DC data. Refuse to proceed on a cache that
+    # is provably stale (missing data, rotated machine secret, changed domain),
+    # because acting on it would write wrong ldap/sssd/kerberos configuration.
+    if not session.has_credentials and not refresh:
+        reasons = state_module.staleness_reasons(state, config)
+        if reasons:
+            message = (
+                'Cached UCS data cannot be used safely: %s. Re-run with domain '
+                'administrator credentials or --refresh-ucr.' % ('; '.join(reasons),)
+            )
+            userinfo_logger.error('%s', message)
+            context.note(message)
+            return REQUIRES_DC, context
+
     if not session.dc_host:
         try:
             session.dc_host = resolve_dc_ip(config, state)

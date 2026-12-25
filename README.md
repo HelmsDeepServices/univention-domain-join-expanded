@@ -40,6 +40,10 @@ what differs, and turning a feature off reverts exactly the changes that feature
   cached state and `/etc/machine.secret`, so a new config can be pushed and re-applied
   remotely. If a change genuinely needs the DC, the CLI applies all local steps and exits
   with code `3` so a wrapper can prompt and re-run.
+- A local-only run refuses to use a cache that is provably stale — missing UCR data, a
+  machine secret that changed since the last join, or a configured domain that differs
+  from the cached one. In that case it exits `3` and asks for credentials or
+  `--refresh-ucr` instead of writing configuration derived from stale data.
 - The machine secret is **not rotated** on every run; use `--force-secret` to rotate it
   deliberately.
 - The CLI never prompts. The TUI (`dialog`) and GUI (Qt + `pkexec`) collect the settings,

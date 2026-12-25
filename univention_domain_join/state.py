@@ -137,3 +137,46 @@ def read_machine_secret(secret_path: str = MACHINE_SECRET_PATH) -> Optional[str]
     except OSError:
         return None
     return secret or None
+
+
+# UCR values a local-only (no-credentials) run needs to converge the machine
+# without contacting the DC.
+REQUIRED_UCR = ('domainname', 'ldap_base', 'ldap_server_name', 'kerberos_realm', 'ldap_master')
+
+
+def has_cached_dc_data(state: 'MachineState') -> bool:
+    return all(state.ucr_variables.get(name) for name in REQUIRED_UCR)
+
+
+def staleness_reasons(state: 'MachineState', config: Any) -> List[str]:
+    """Return why the cached DC data cannot be trusted for *config*.
+
+    An empty list means a local-only run may use the cache. A non-empty list
+    means the run must refresh from the DC (interactive credentials or
+    ``--refresh-ucr``). The checks are deliberately network-free and only flag
+    changes that make the cache unambiguous-wrong: missing data, a rotated
+    machine secret, or a different domain.
+    """
+    reasons: List[str] = []
+    missing = [name for name in REQUIRED_UCR if not state.ucr_variables.get(name)]
+    if missing:
+        reasons.append(
+            'no cached UCS data (%s); an interactive run is required' % (', '.join(missing),)
+        )
+        return reasons
+
+    actual = machine_secret_fingerprint()
+    recorded = state.machine_secret_fingerprint
+    if actual and recorded and actual != recorded:
+        reasons.append('the machine secret changed since the last join')
+    elif actual and not recorded:
+        reasons.append('the machine secret is not recorded in the cached state')
+
+    cached_domain = state.ucr_variables.get('domainname', '')
+    configured_domain = getattr(config, 'domain', '') or ''
+    if configured_domain and cached_domain and configured_domain.lower() != cached_domain.lower():
+        reasons.append(
+            "the configured domain '%s' differs from the cached domain '%s'"
+            % (configured_domain, cached_domain)
+        )
+    return reasons
