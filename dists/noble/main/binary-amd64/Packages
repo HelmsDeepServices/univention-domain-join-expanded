@@ -22,6 +22,31 @@ Description: Python modules used by univention-domain-join-expanded
  .
  It replaces the official univention-domain-join packages.
 
+Package: python3-univention-domain-join-expanded
+Architecture: all
+Version: 1:1.0.5
+Priority: optional
+Section: admin
+Source: univention-domain-join-expanded
+Maintainer: Univention GmbH <packages@univention.de>
+Installed-Size: 307
+Provides: python3-univention-domain-join
+Depends: python3-dnspython, python3-netifaces, python3:any
+Conflicts: python3-univention-domain-join
+Breaks: univention-domain-join (<< 1:0~), univention-domain-join-cli (<< 1:0~)
+Replaces: python3-univention-domain-join
+Filename: pool/noble/python3-univention-domain-join-expanded_1.0.5_all.deb
+Size: 54952
+MD5sum: 19ec45031ba2cb34a81dea8ed05a7d00
+SHA1: 641511e446c95af4bc190c0c159f193b476bc619
+SHA256: ab7b0742ab4cf4958987efe4f6b694fdd89b5d4c2d7f5a3ffa62760ed5e51501
+SHA512: 72c86defe31be59c8139b983b3e04e12c4878979fdd9985b8360b6d741847115acda6216e40f851addae93046aea25f693c19e7d6ae03cec728d75f909c5fb88
+Description: Python modules used by univention-domain-join-expanded
+ This package contains the join engine, the configuration/state schema and the
+ command line interface of Univention Domain Join Expanded.
+ .
+ It replaces the official univention-domain-join packages.
+
 Package: univention-domain-join-expanded-cli
 Architecture: all
 Version: 1:1.0.4
@@ -39,6 +64,30 @@ MD5sum: 609b6fd3d50cbf7f0e08f96d1c4b2c98
 SHA1: 049357eb7d93fef6ee3b1b0c7a96cac52f23d1b3
 SHA256: 65dcb7a4406400b0fda8754b7ccdcf260c12ebca25b5154d9c7d90d4b104057b
 SHA512: 55515d3b6bb8aac8335090070c866a3a1021db84bb5e61554477aff75660884bab0f480d86af4727b0b95b63ec9c49b82b7e6956a3bc291737ccc43d1abc13d0
+Description: Join a Linux client into an UCS domain (command line)
+ This tool performs all steps necessary for joining a Linux computer into an
+ UCS domain. It is non-interactive and driven by a configuration file.
+ .
+ This package contains the command line tool.
+
+Package: univention-domain-join-expanded-cli
+Architecture: all
+Version: 1:1.0.5
+Priority: optional
+Section: admin
+Maintainer: Univention GmbH <packages@univention.de>
+Installed-Size: 10
+Provides: univention-domain-join-cli
+Depends: python3-univention-domain-join-expanded (>= 1:1.0.5), sssd, libnss-sss, libpam-sss, libsss-sudo, sshpass, ldap-utils, wget, ntpsec-ntpdate | ntpdate, heimdal-clients | krb5-user, python3 (>= 3.9)
+Conflicts: univention-domain-join-cli
+Breaks: univention-domain-join (<< 1:0~)
+Replaces: univention-domain-join-cli
+Filename: pool/noble/univention-domain-join-expanded-cli_1.0.5_all.deb
+Size: 1836
+MD5sum: 0e93bd92f325becf208a7c05349e0c09
+SHA1: 7ad31f63348dcf5f81d0b3419a3f67b9d06ddd98
+SHA256: 7c4f6a7a4ad6b19963652ea54b2db8e12233ca9ab8f9c4924e41f355f59df221
+SHA512: 1ca4d8453a4db14508caaad43f53edc56a584999ec222a1f81c2ec6ad850dd84d54a33c91c686c3a740d526e0fa81aaa675b20733d35245b4a26cf9bba77eb50
 Description: Join a Linux client into an UCS domain (command line)
  This tool performs all steps necessary for joining a Linux computer into an
  UCS domain. It is non-interactive and driven by a configuration file.
@@ -66,6 +115,27 @@ Description: Join a Linux client into an UCS domain (graphical user interface)
  This package contains the Qt based graphical user interface of Univention
  Domain Join Expanded. It runs unprivileged and elevates through pkexec.
 
+Package: univention-domain-join-expanded-gui
+Architecture: all
+Version: 1:1.0.5
+Priority: optional
+Section: admin
+Maintainer: Univention GmbH <packages@univention.de>
+Installed-Size: 18
+Provides: univention-domain-join
+Depends: python3-univention-domain-join-expanded (>= 1:1.0.5), univention-domain-join-expanded-cli (>= 1:1.0.5), polkitd, pkexec, python3-pyqt5, python3 (>= 3.9)
+Conflicts: univention-domain-join
+Replaces: univention-domain-join
+Filename: pool/noble/univention-domain-join-expanded-gui_1.0.5_all.deb
+Size: 3196
+MD5sum: 10cd4fd91ba57492531a4fab160a7137
+SHA1: 65c7d4974ff66ff6cbdc56da82d0e816042d6efd
+SHA256: e45d3dc1f6628f1495f18da941bda9f3d8ee1cd8b39183d93f6756e8b4006501
+SHA512: 20d5715c30068a63495130d73c4dac337bab6d4af61597f179eb4c6906005b4ad0fd21d94170c9567defb701c0bd86779af066ff9104b80c28359f248362304e
+Description: Join a Linux client into an UCS domain (graphical user interface)
+ This package contains the Qt based graphical user interface of Univention
+ Domain Join Expanded. It runs unprivileged and elevates through pkexec.
+
 Package: univention-domain-join-expanded-tui
 Architecture: all
 Version: 1:1.0.4
@@ -80,6 +150,24 @@ MD5sum: 0e23f2b23d2551d7a40f24bf32f0b5a2
 SHA1: a4722426643c3e21dc677a443d141ee75176d9ae
 SHA256: 9e716dca3b278caf49852bda93386bfaca546a16dc19649793b5d8bb01cf9228
 SHA512: b5b4298c5e7e87c326d551bfe80e3277935806279af687959a36957997b5b8d3d6ac2d35279d48987a3a4cd930bf9052d83a2bcd8187ec5cbda637e8ddf56d5c
+Description: Join a Linux client into an UCS domain (text user interface)
+ This package contains the dialog/whiptail based text user interface of
+ Univention Domain Join Expanded.
+
+Package: univention-domain-join-expanded-tui
+Architecture: all
+Version: 1:1.0.5
+Priority: optional
+Section: admin
+Maintainer: Univention GmbH <packages@univention.de>
+Installed-Size: 10
+Depends: python3-univention-domain-join-expanded (>= 1:1.0.5), univention-domain-join-expanded-cli (>= 1:1.0.5), dialog, python3 (>= 3.9)
+Filename: pool/noble/univention-domain-join-expanded-tui_1.0.5_all.deb
+Size: 1660
+MD5sum: dd3a79a5a5051c98549a6341deafac32
+SHA1: 97b8a2172296f58282db38a85641b1077d014c43
+SHA256: 35759236e2dbcbc9af7c4b9d61cfc9bd9bc259a6a50f1ed45b18ec6383611334
+SHA512: a686a31b52b245ea4c67472bef0f6345b39f6824f59c90d4dc22415438f6359f49f24f6cff40ea845355bd338b2a81fa225a20d03a0e8060ca0875ba4013c377
 Description: Join a Linux client into an UCS domain (text user interface)
  This package contains the dialog/whiptail based text user interface of
  Univention Domain Join Expanded.
