@@ -49,7 +49,7 @@ what differs, and turning a feature off reverts exactly the changes that feature
 - The CLI never prompts. The TUI (`dialog`) and GUI (Qt + `pkexec`) collect the settings,
   write the config through the CLI, then run the CLI.
 
-Univention Domain Join Extended supports the following Linux distributions:
+Univention Domain Join Expanded supports the following Linux distributions:
 
 - `ubuntu2604`
   - Ubuntu 26.04 LTS („Resolute Raccoon")
@@ -75,9 +75,9 @@ Univention Domain Join Extended supports the following Linux distributions:
   - Rocky Linux 9.8 („Blue Onyx“))
   - Rocky Linux 9.8 LXC (Proxmox)
 
-Univention Domain Join Extended has been tested on UCS 5.2 domains. 
+Univention Domain Join Expanded has been tested on UCS 5.2 domains. 
 
-Univention Domain Join Extended supports the Gnome and Unity desktop environments. The
+Univention Domain Join Expanded supports the Gnome and Unity desktop environments. The
 configuration of the login manager of other desktop environments may not work,
 but can be skipped by setting `configure_login_manager = false` (or passing
 `--skip-login-manager`) to `univention-domain-join-cli`.
@@ -195,14 +195,14 @@ Verify the keyring package's key against this fingerprint before trusting it
 (the full procedure is in [doc/packaging.md](doc/packaging.md)):
 
 ```
-Signing key fingerprint: <FILL IN the fingerprint printed by
-`bootstrap/domain-join-expanded.fingerprint` after the first publish>
+Signing key fingerprint: D7692AABDB9631FC9026419990F6C6DEF948DE95
+
 ```
 
 This value lives in git (not only on the Pages CDN), so it is an independent
 anchor for the one-time trust decision.
 
-## From source in a virtual environment
+## From source in a virtual environment for development
 
 Use these steps to build and install the source within a Python venv to allow execution of the tools without installing to the system.
 
