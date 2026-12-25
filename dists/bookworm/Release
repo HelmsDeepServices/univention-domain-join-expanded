@@ -1,24 +1,24 @@
 Architectures: amd64
 Codename: bookworm
 Components: main
-Date: Fri, 25 Dec 2026 19:03:58 +0000
+Date: Fri, 25 Dec 2026 19:37:51 +0000
 Description: Univention Domain Join Expanded packages for bookworm
 Label: univention-domain-join-expanded
 Origin: Univention Domain Join Expanded
 Suite: bookworm
 MD5Sum:
- a219e37a417b594996f99ae95a364565              257 Release
- 1352d40a88b24d0fe4d36eb76cce9408            12390 main/binary-amd64/Packages
- d342a7b7c8a36ba66bf43be5e65d9e5e             3061 main/binary-amd64/Packages.gz
+ 4661230e75e260b2fd9cacd3da465a99              257 Release
+ 36c817fe6b744cfef209e88625390679            16520 main/binary-amd64/Packages
+ 390990c3baa7856123ba6b96fe01b5ed             3808 main/binary-amd64/Packages.gz
 SHA1:
- 6a0c45afe3b01c491ad667cc8e4662859d55ad20              257 Release
- a8cde52d36e5c12f11ee33d3582a8b733b2e6da6            12390 main/binary-amd64/Packages
- 73c4da37c5b28ce4ae66802923e707306376f62b             3061 main/binary-amd64/Packages.gz
+ e3bf7f17eb1bd78eec62a6d1b64a5be99a52491e              257 Release
+ 4c26717023f35c7f737229af478716fec031013f            16520 main/binary-amd64/Packages
+ a946588581680bd80aa0f40a22c3d0174d108533             3808 main/binary-amd64/Packages.gz
 SHA256:
- 6f0db2aa5e875797b2e89adad7bbf0b12565954ead130aa31f19d059e3257f33              257 Release
- 056134638f7fe487086fb5995859aaa9a69af8852602dc4cb8169bac0c0c130b            12390 main/binary-amd64/Packages
- ec4b2d9a4d6af5ce8b52335bc3dd604860f4839868f2fe79fa880248d2ef35e0             3061 main/binary-amd64/Packages.gz
+ 7286b8376b55c87c4a3d52b9e6506728217eefa1dba85e9c3e3b60b2e6f541ed              257 Release
+ 9a5a0f46aeb3a65ac749ea7809ac188bdfb8fa43da3a5f7cfa8c9ffece5eeb19            16520 main/binary-amd64/Packages
+ 251ebe21bc5bab989ac6b5552dddffec2209d9d67f818b52da9a962f45ed0fb0             3808 main/binary-amd64/Packages.gz
 SHA512:
- 5ba50afdfd9d899a3c5e043a2bf02b9a9d0e596e66fb76586a746266dda479701584dff9348cb2d80ae4d687e8bbf1f889ac399b1a7a7a6dd1f6f59426b75d5e              257 Release
- 68ba8aa4d2c84cfd65b2b204c3dc0d699d047f6ba352ce16ef43f3819401c4e80ad9080938bb977e7f8cbe9d289043422efeadd633e54293cb96847f87f2fdbf            12390 main/binary-amd64/Packages
- 144e8aa97cb2506db0e2ec8b10747296e299c9a4b2525d8c6faeb977e9f6100ea443ef41c2d2562906fde3e1a49b9ff116fed91ee2a8cfbe2f2fcfaed9482728             3061 main/binary-amd64/Packages.gz
+ e6934f8684cb9af0d336c19ef86a3799ddc5a499916170de9157b2c3752c3b730b2982d4752f5a5bd807c0ea87eff98510c010ca83868bafb03320fea8d811e4              257 Release
+ c1f499f41116a9bb49f32c6c923f801cbdda160c22ac4825aab220e714cfbfcb58fd19c77dd3331e153449bf947d04d19500a458da4e2e418b75e2288014db08            16520 main/binary-amd64/Packages
+ 9316db34275cc6500c86661e7c40b40cea5f319e5ebe3f13f09370af1aaecb5ead9124e123730db88270ac3499b7bcd358d8f5f42eb6c1986408360500de967c             3808 main/binary-amd64/Packages.gz
