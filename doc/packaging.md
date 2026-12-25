@@ -40,13 +40,29 @@ DIST=bookworm packaging/build-deb.sh lib   # -> out/bookworm/*.deb
 `.github/workflows/release.yml`:
 
 - **lint** — flake8, isort, mypy, pytest on every push and pull request.
-- **build** — builds all four packages for `bookworm` (debian:12) and `trixie`
-  (debian:13) inside Docker, uploads `deb-<dist>` artifacts.
+- **build** — builds all four packages for every distro in the build matrix
+  (`bookworm`/debian:12, `trixie`/debian:13, `jammy`/ubuntu:22.04,
+  `noble`/ubuntu:24.04; `resolute`/ubuntu:26.04 once released) inside Docker,
+  uploads `deb-<dist>` artifacts. The matrix is the single source of truth for
+  which suites are built and published.
+- **install-smoke** — installs the built library + CLI in each distro image with
+  real dependency resolution and runs `--show-config` and the imports, so a
+  wrong/absent dependency name or a broken entry point fails per distro before
+  anything is published.
 - **publish** — on a `v*` tag (or a manual run with *publish* checked): downloads
-  the artifacts, restores the existing `gh-pages` tree, regenerates the signed
-  indexes additively, builds the keyring bootstrap package, and pushes to
-  `gh-pages`. The publish job depends on `lint` and `build`, so a failing test or
-  build skips publishing.
+  the artifacts, derives the suite list from them, restores the existing
+  `gh-pages` tree, regenerates the signed indexes additively, builds the keyring
+  bootstrap package, and pushes to `gh-pages`. The publish job depends on `lint`,
+  `build` and `install-smoke`, so a failing test, build or install skips
+  publishing.
+
+### apt version requirement
+
+The keyring package's `Signed-By` uses a **dearmored keyring file** and the
+deb822 `.sources` format, which need `apt >= 2.4`. Ubuntu 22.04 (jammy) ships
+apt 2.4.x, so it is supported, but this is the version most likely to have rough
+edges; the `install-smoke` job exercises it. If jammy ever fails on `Signed-By`,
+fall back to the one-line `deb [signed-by=…]` form for that suite.
 
 ### Versioning
 

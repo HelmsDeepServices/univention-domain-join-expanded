@@ -16,9 +16,11 @@ Depends:
  libnss-sss,
  libpam-sss,
  libsss-sudo,
- heimdal-clients,
  sshpass,
- ntpsec-ntpdate,
+ ldap-utils,
+ wget,
+ ntpsec-ntpdate | ntpdate,
+ heimdal-clients | krb5-user,
  python3 (>= 3.9),
  ${misc:Depends},
 Description: Join a Linux client into an UCS domain (command line)

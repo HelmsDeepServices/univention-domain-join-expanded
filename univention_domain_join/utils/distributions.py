@@ -11,7 +11,7 @@ place that knows about concrete distributions.
 """
 
 from dataclasses import dataclass
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 
 
 @dataclass(frozen=True)
@@ -48,10 +48,24 @@ KNOWN_DISTRIBUTIONS: Dict[str, Distribution] = {
 }
 
 # Debian releases map onto the Ubuntu code base whose join steps they follow.
+# The value is what gets reported to UDM as operatingSystemVersion for Debian,
+# because UDM has no Debian-specific operating system entry for these releases.
 _DEBIAN_VERSION_ALIAS = {
     '12': '24.04',
     '13': '26.04',
 }
+
+# Ubuntu releases this project targets (codename -> marketing version). Ubuntu
+# reports its own VERSION_ID to UDM; the codename is used only for the build
+# matrix and the apt suite name.
+_UBUNTU_CODENAMES = {
+    'jammy': '22.04',
+    'noble': '24.04',
+    'resolute': '26.04',
+}
+
+# Families whose join steps this project implements and supports.
+_SUPPORTED_FAMILIES = ('ubuntu', 'rocky')
 
 
 def _read_os_release(path: str = '/etc/os-release') -> Dict[str, str]:
@@ -112,11 +126,20 @@ def get_release() -> str:
 
 def supported_distribution(distribution: Optional[Distribution] = None) -> bool:
     distribution = distribution or detect_distribution()
-    return distribution.family in ('ubuntu', 'rocky')
+    return distribution.family in _SUPPORTED_FAMILIES
 
 
 def is_rhel_family() -> bool:
     return detect_distribution().family == 'rocky'
+
+
+def is_ubuntu() -> bool:
+    return detect_distribution().id == 'ubuntu'
+
+
+def supported_codenames() -> List[str]:
+    """Suite codenames the release pipeline builds and publishes for."""
+    return ['bookworm', 'trixie'] + sorted(_UBUNTU_CODENAMES)
 
 
 def package_manager() -> str:

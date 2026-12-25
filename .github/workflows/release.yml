@@ -5,9 +5,13 @@
 # repository served from the gh-pages branch (GitHub Pages).
 #
 # Flow:
-#   * push / pull_request  -> lint + tests + build the .deb set for bookworm/trixie
+#   * push / pull_request  -> lint + tests + build the .deb set for every dist
 #   * tag 'v*'             -> additionally publish the repository to gh-pages
 #   * workflow_dispatch    -> manual run; tick "publish" to also publish
+#
+# The build matrix below is the single source of truth for which distributions
+# are built and published. The publish job derives the suite list from the
+# artifacts it downloads, so adding a dist here is the only edit needed.
 #
 # Client setup and the signing-key lifecycle are documented in doc/packaging.md.
 
@@ -64,6 +68,14 @@ jobs:
             image: debian:12
           - dist: trixie
             image: debian:13
+          - dist: jammy
+            image: ubuntu:22.04
+          - dist: noble
+            image: ubuntu:24.04
+          # resolute (Ubuntu 26.04) is not released yet; its codename/mirrors may
+          # not be stable. Enable once it ships:
+          # - dist: resolute
+          #   image: ubuntu:26.04
     steps:
       - uses: actions/checkout@v4
 
@@ -114,9 +126,53 @@ jobs:
           retention-days: 14
 
   # ---------------------------------------------------------------------------
+  install-smoke:
+    name: install smoke ${{ matrix.dist }}
+    needs: [build]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - dist: bookworm
+            image: debian:12
+          - dist: trixie
+            image: debian:13
+          - dist: jammy
+            image: ubuntu:22.04
+          - dist: noble
+            image: ubuntu:24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download ${{ matrix.dist }} packages
+        uses: actions/download-artifact@v4
+        with:
+          name: deb-${{ matrix.dist }}
+          path: debs
+
+      - name: Install lib+cli and run the entry points
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          docker run --rm \
+            -e DEBIAN_FRONTEND=noninteractive \
+            -v "$GITHUB_WORKSPACE/debs":/debs:ro \
+            "$IMAGE" \
+            bash -euxo pipefail -c '
+              apt-get update
+              # Install the library and CLI with real dependency resolution so a
+              # wrong/absent dependency name fails here, per distro.
+              apt-get install -y --no-install-recommends /debs/python3-univention-domain-join-expanded_*.deb /debs/univention-domain-join-expanded-cli_*.deb
+              # Entry point must resolve and import the engine.
+              univention-domain-join-cli --show-config --domain example.com --dc-ip 10.0.0.4
+              python3 -c "import univention_domain_join.utils.managed, univention_domain_join.cli, univention_domain_join.adopt"
+            '
+
+  # ---------------------------------------------------------------------------
   publish:
     name: publish apt repository
-    needs: [lint, build]
+    needs: [lint, build, install-smoke]
     runs-on: ubuntu-latest
     # Tags always publish; manual runs only when the publish input is set.
     if: >-
@@ -136,17 +192,23 @@ jobs:
           path: artifacts
 
       - name: Normalise artifact layout
+        id: dists
         run: |
           set -eu
           shopt -s nullglob
           found=0
+          dists=""
           for dir in artifacts/deb-*; do
             dist="${dir#artifacts/deb-}"
             rm -rf "artifacts/$dist"
             mv "$dir" "artifacts/$dist"
+            dists="$dists $dist"
             found=1
           done
           [ "$found" = 1 ] || { echo "no deb artifacts found" >&2; exit 1; }
+          dists="${dists# }"
+          echo "DISTS=$dists" >> "$GITHUB_OUTPUT"
+          echo "publishing suites:$dists"
           find artifacts -maxdepth 2 -name '*.deb' -print
 
       - name: Install publishing tools
@@ -185,7 +247,7 @@ jobs:
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
           OUT_DIR: ${{ github.workspace }}/artifacts
           REPO_DIR: ${{ github.workspace }}/public
-          DISTS: bookworm trixie
+          DISTS: ${{ steps.dists.outputs.DISTS }}
         run: |
           sh packaging/publish-apt-repo.sh
 
@@ -193,7 +255,7 @@ jobs:
         env:
           GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
           REPO_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
-          DISTS: bookworm trixie
+          DISTS: ${{ steps.dists.outputs.DISTS }}
         run: |
           set -eu
           if [ -z "${GPG_KEY_ID}" ]; then
