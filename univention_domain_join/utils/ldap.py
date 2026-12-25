@@ -2,40 +2,29 @@
 # SPDX-FileCopyrightText: 2017-2025 Univention GmbH
 # SPDX-License-Identifier: AGPL-3.0-only
 
-import socket
+"""Helpers for talking to the UCS domain controller over SSH/UDM.
+
+These helpers are stateless and take a :class:`univention_domain_join.dc.DcSession`
+so that credentials, logging and error handling stay in one place.
+"""
+
 import subprocess
-from logging import getLogger
-from typing import Tuple
+from typing import Dict, List, Optional, Tuple
 
-from univention_domain_join.utils.general import ssh
+from univention_domain_join.dc import DcSession, RequiresDcException, password_path
 
-PW = "/dev/shm/{}domain-join".format
-log = getLogger('debugging')
-
-
-def authenticate_admin(dc_ip: str, admin_username: str, admin_pw: str) -> None:
-    cmd = ['sh', '-e', '-u', '-c', 'cat >"$0"; chmod 600 "$0"; kinit --password-file="$0"', PW(admin_username)]
-    ssh_process = ssh(admin_username, admin_pw, dc_ip, cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-    _, stderr = ssh_process.communicate(admin_pw.encode())
-    if ssh_process.returncode or stderr:
-        log.debug("%r returned %d: %s", cmd, ssh_process.returncode, stderr.decode())
-
-
-def cleanup_authentication(dc_ip: str, admin_username: str, admin_pw: str) -> None:
-    cmd = ['rm', '-f', PW(admin_username)]
-    ssh_process = ssh(admin_username, admin_pw, dc_ip, cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-    _, stderr = ssh_process.communicate()
-    if ssh_process.returncode or stderr:
-        log.debug("%r returned %d: %s", cmd, ssh_process.returncode, stderr.decode())
+PW = password_path
 
 
 def resolve_ip_addresses(host: str) -> Tuple[str, ...]:
+    import socket
+
     # aRecord LDAP attributes hold IP addresses, so a hostname given as dc_ip
     # has to be resolved first. Fall back to the raw value if resolution fails.
-    addresses = []
+    addresses: List[str] = []
     try:
         for info in socket.getaddrinfo(host, None, socket.AF_UNSPEC, socket.SOCK_STREAM):
-            address = info[4][0]
+            address = str(info[4][0])
             if address not in addresses:
                 addresses.append(address)
     except (socket.gaierror, UnicodeError):
@@ -45,39 +34,109 @@ def resolve_ip_addresses(host: str) -> Tuple[str, ...]:
     return tuple(addresses)
 
 
-def is_samba_dc(admin_username: str, admin_pw: str, dc_ip: str, admin_dn: str) -> bool:
-    addresses = resolve_ip_addresses(dc_ip)
-    address_filter = ''.join('(aRecord=%s)' % (address,) for address in addresses)
-    if len(addresses) > 1:
-        address_filter = '(|%s)' % (address_filter,)
-    cmd = ['ldapsearch', '-QLLL', '(&%s(univentionService=Samba 4))' % (address_filter,), '1.1']
-    ssh_process = ssh(admin_username, admin_pw, dc_ip, cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    stdout, stderr = ssh_process.communicate()
-    if ssh_process.returncode or stderr:
-        log.debug("%r returned %d: %s", cmd, ssh_process.returncode, stderr.decode())
-    return bool(stdout.lstrip())
-
-
-def get_machines_udm(dc_ip: str, admin_username: str, admin_pw: str, admin_dn: str) -> Tuple[str, str]:
-    for udm_type in ['computers/ubuntu', 'computers/linux', 'computers/ucc']:
-        try:
-            dn = get_machines_ldap_dn_given_the_udm_type(udm_type, dc_ip, admin_username, admin_pw, admin_dn)
+def get_machines_udm(
+    session: DcSession,
+    admin_dn: str,
+    udm_types: Tuple[str, ...] = ('computers/ubuntu', 'computers/linux', 'computers/ucc'),
+) -> Tuple[str, str]:
+    for udm_type in udm_types:
+        dn = get_machines_ldap_dn_given_the_udm_type(udm_type, session, admin_dn)
+        if dn:
             return (udm_type, dn)
-        except LookupError:
-            pass
-    raise LookupError(dc_ip)
+    raise LookupError(session.dc_host)
 
 
-def get_machines_ldap_dn_given_the_udm_type(udm_type: str, dc_ip: str, admin_username: str, admin_pw: str, admin_dn: str) -> str:
+def get_machines_ldap_dn_given_the_udm_type(udm_type: str, session: DcSession, admin_dn: str) -> Optional[str]:
     hostname = subprocess.check_output(['hostname', '-s']).strip().decode()
-    cmd = ['/usr/sbin/udm', udm_type, 'list', '--binddn', admin_dn, '--bindpwdfile', PW(admin_username), '--filter', 'name=%s' % (hostname,)]
-    ssh_process = ssh(admin_username, admin_pw, dc_ip, cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    assert ssh_process.stdout
-    for line in ssh_process.stdout:
-        key, _, val = line.decode().partition(': ')
-        if key == "DN":
-            return val.strip()
-    _, stderr = ssh_process.communicate()
-    if ssh_process.returncode or stderr:
-        log.debug("%r returned %d: %s", cmd, ssh_process.returncode, stderr.decode())
-    raise LookupError(hostname)
+    command = [
+        '/usr/sbin/udm', udm_type, 'list',
+        '--binddn', admin_dn,
+        '--bindpwdfile', PW(session.admin_username),
+        '--filter', 'name=%s' % (hostname,),
+    ]
+    process = session.run(command, 'Looking up the computer object', check=False)
+    for line in process.stdout.decode('utf-8', 'replace').splitlines():
+        key, _, value = line.partition(': ')
+        if key == 'DN':
+            return value.strip()
+    return None
+
+
+def add_machine_to_ldap(session: DcSession, admin_dn: str, ldap_base: str, password: str) -> str:
+    from univention_domain_join.utils.distributions import get_distribution, get_release
+    hostname = subprocess.check_output(['hostname', '-s']).strip().decode()
+    command = [
+        '/usr/sbin/udm', 'computers/linux', 'create',
+        '--binddn', admin_dn,
+        '--bindpwdfile', PW(session.admin_username),
+        '--position', 'cn=computers,%s' % (ldap_base,),
+        '--set', 'name=%s' % (hostname,),
+        '--set', 'password=%s' % (password,),
+        '--set', 'operatingSystem=%s' % (get_distribution(),),
+        '--set', 'operatingSystemVersion=%s' % (get_release(),),
+    ]
+    process = session.run(command, 'Creating the computer object', check=False)
+    stdout = process.stdout.decode('utf-8', 'replace')
+    stderr = process.stderr.decode('utf-8', 'replace') if process.stderr else ''
+    if process.returncode != 0 or stderr.startswith('E: '):
+        raise LookupError('Adding an LDAP object for this computer failed: %s' % (stderr.strip() or stdout.strip(),))
+    prefix, _, dn = stdout.strip().partition(': ')
+    if prefix != 'Object created':
+        raise LookupError('Unexpected udm output: %r' % (stdout,))
+    return dn
+
+
+def modify_machine_in_ldap(
+    session: DcSession,
+    admin_dn: str,
+    udm_type: str,
+    dn: str,
+    password: Optional[str] = None,
+) -> None:
+    from univention_domain_join.utils.distributions import get_distribution, get_release
+    command = [
+        '/usr/sbin/udm', udm_type, 'modify',
+        '--binddn', admin_dn,
+        '--bindpwdfile', PW(session.admin_username),
+        '--dn', dn,
+        '--set', 'operatingSystem=%s' % (get_distribution(),),
+        '--set', 'operatingSystemVersion=%s' % (get_release(),),
+    ]
+    if password is not None:
+        command.extend(['--set', 'password=%s' % (password,)])
+    session.run(command, 'Updating the computer object')
+
+
+def ensure_machine_object(
+    session: DcSession,
+    admin_dn: str,
+    ldap_base: str,
+    password: Optional[str],
+    cached: Optional[Dict[str, str]] = None,
+) -> Dict[str, str]:
+    """Return ``{'udm_type', 'dn'}``, creating/updating the object as needed.
+
+    Without credentials this serves the cached result from the state file and
+    raises :class:`RequiresDcException` if nothing is cached.
+    """
+    if not session.has_credentials:
+        if cached and cached.get('dn'):
+            return cached
+        raise RequiresDcException(
+            'Creating or updating the computer object in LDAP requires domain administrator credentials.'
+        )
+
+    existing = None
+    try:
+        udm_type, dn = get_machines_udm(session, admin_dn)
+        existing = {'udm_type': udm_type, 'dn': dn}
+    except LookupError:
+        existing = None
+
+    if existing is None:
+        dn = add_machine_to_ldap(session, admin_dn, ldap_base, password or '')
+        return {'udm_type': 'computers/linux', 'dn': dn}
+
+    # Only touch the object when the secret was rotated or the OS changed.
+    modify_machine_in_ldap(session, admin_dn, existing['udm_type'], existing['dn'], password)
+    return existing

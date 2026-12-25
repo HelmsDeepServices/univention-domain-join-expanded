@@ -1,3 +1,18 @@
+# Build artefacts
+*.changes
+*.deb
+*.dsc
+*.tar.*
+*.rpm
+*.src.rpm
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+
+# Debian packaging (packaging/<pkg>/debian)
 debian/debhelper-build-stamp
 debian/files
 debian/*.debhelper
@@ -5,7 +20,9 @@ debian/*.log
 debian/*.substvars
 debian/*/
 !debian/source/
-*.changes
-univention_domain_join.egg-info/
+
+# Editors / local state
 .idea/
 .kilo/
+.venv/
+venv/

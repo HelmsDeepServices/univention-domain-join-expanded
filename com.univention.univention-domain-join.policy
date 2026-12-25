@@ -22,7 +22,8 @@ SPDX-License-Identifier: AGPL-3.0-only
       <allow_inactive>no</allow_inactive>
       <allow_active>auth_self_keep</allow_active>
     </defaults>
-    <annotate key="org.freedesktop.policykit.exec.path">/usr/sbin/univention-domain-join</annotate>
+    <!-- The GUI is unprivileged; only the CLI is ever executed as root. -->
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/univention-domain-join-cli</annotate>
     <annotate key="org.freedesktop.policykit.exec.allow_gui">yes</annotate>
   </action>
 

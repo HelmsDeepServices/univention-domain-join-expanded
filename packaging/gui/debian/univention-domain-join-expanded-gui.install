@@ -1,0 +1,4 @@
+univention-domain-join.svg usr/share/pixmaps/
+univention-domain-join.desktop usr/share/applications/
+com.univention.univention-domain-join.policy usr/share/polkit-1/actions/
+debian/univention-domain-join usr/bin/

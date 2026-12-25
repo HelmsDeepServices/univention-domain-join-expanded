@@ -1,0 +1,5 @@
+univention-domain-join-expanded-tui (1:1.0.0) unstable; urgency=medium
+
+  * Initial dialog based text user interface.
+
+ -- Univention GmbH <packages@univention.de>  Thu, 25 Dec 2026 00:00:00 +0000

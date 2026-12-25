@@ -1,0 +1,26 @@
+Source: univention-domain-join-expanded-gui
+Section: admin
+Priority: optional
+Maintainer: Univention GmbH <packages@univention.de>
+Build-Depends:
+ debhelper-compat (= 12),
+ python3 (>= 3.9)
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: univention-domain-join-expanded-gui
+Architecture: all
+Depends:
+ python3-univention-domain-join-expanded (>= 1:1.0.0),
+ univention-domain-join-expanded-cli (>= 1:1.0.0),
+ polkitd,
+ pkexec,
+ python3-pyqt5,
+ python3 (>= 3.9),
+ ${misc:Depends},
+Description: Join a Linux client into an UCS domain (graphical user interface)
+ This package contains the Qt based graphical user interface of Univention
+ Domain Join Expanded. It runs unprivileged and elevates through pkexec.
+Provides: univention-domain-join
+Conflicts: univention-domain-join
+Replaces: univention-domain-join

@@ -1,0 +1,291 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2017-2025 Univention GmbH
+# SPDX-License-Identifier: AGPL-3.0-only
+
+"""Idempotent, reversible edits of configuration files.
+
+Two kinds of files are managed:
+
+* **Owned files** are written completely by this tool (``/etc/sssd/sssd.conf``,
+  ``/etc/krb5.conf`` ...). When a feature is disabled later, the file is
+  restored from the backup directory, or removed if it did not exist before.
+* **Shared files** already contain unrelated configuration
+  (``/etc/ssh/sshd_config`` ...). Changes are wrapped in BEGIN/END marker
+  blocks so they can be updated in place or removed again.
+
+Every write goes through :class:`ManagedFiles`, which honours ``dry_run`` and
+``check`` mode, tracks drift, and records which files belong to which feature
+so disabled features can be reverted on a later run.
+"""
+
+import logging
+import os
+import re
+import tempfile
+from contextlib import contextmanager
+from typing import Callable, Dict, Iterator, List, Optional, Tuple
+
+userinfo_logger = logging.getLogger('userinfo')
+
+BEGIN_TEMPLATE = '# BEGIN UCS domain join ({key})'
+END_TEMPLATE = '# END UCS domain join ({key})'
+
+
+def _markers(key: str) -> Tuple[str, str]:
+    return BEGIN_TEMPLATE.format(key=key), END_TEMPLATE.format(key=key)
+
+
+def _atomic_write(path: str, content: str) -> None:
+    directory = os.path.dirname(path) or '.'
+    if directory and not os.path.isdir(directory):
+        os.makedirs(directory, exist_ok=True)
+    descriptor, temporary_path = tempfile.mkstemp(prefix='.domain-join-', dir=directory)
+    try:
+        with os.fdopen(descriptor, 'w', encoding='utf-8') as handle:
+            handle.write(content)
+        os.replace(temporary_path, path)
+    except BaseException:
+        try:
+            os.unlink(temporary_path)
+        except OSError:
+            pass
+        raise
+
+
+def read(path: str) -> str:
+    try:
+        with open(path, encoding='utf-8') as handle:
+            return handle.read()
+    except OSError:
+        return ''
+
+
+def block_pattern(key: str) -> 're.Pattern[str]':
+    begin, end = _markers(key)
+    return re.compile(r'%s\n.*?%s\n?' % (re.escape(begin), re.escape(end)), re.DOTALL)
+
+
+def block_text(key: str, lines: List[str]) -> str:
+    begin, end = _markers(key)
+    return '%s\n%s\n%s\n' % (begin, '\n'.join(lines), end)
+
+
+def has_block(path: str, key: str) -> bool:
+    return bool(block_pattern(key).search(read(path)))
+
+
+def block_matches(path: str, key: str, lines: List[str]) -> bool:
+    match = block_pattern(key).search(read(path))
+    if not match:
+        return False
+    return match.group(0).rstrip('\n') == block_text(key, lines).rstrip('\n')
+
+
+def backup_relative_path(path: str) -> str:
+    return path.lstrip('/')
+
+
+class ManagedFiles:
+    """Apply changes while respecting dry-run/check mode and tracking drift."""
+
+    def __init__(self, dry_run: bool = False, check_only: bool = False) -> None:
+        self.dry_run = dry_run
+        self.check_only = check_only
+        self.changes: List[str] = []
+        self._changed: List[str] = []
+        self._feature = 'base'
+        self._entries: Dict[str, List[Dict[str, str]]] = {}
+
+    @property
+    def read_only(self) -> bool:
+        return self.dry_run or self.check_only
+
+    @property
+    def changed(self) -> bool:
+        return bool(self._changed)
+
+    def changed_paths(self) -> List[str]:
+        return list(dict.fromkeys(self._changed))
+
+    @contextmanager
+    def feature(self, name: str) -> Iterator[None]:
+        previous = self._feature
+        self._feature = name
+        self._entries.setdefault(name, [])
+        try:
+            yield
+        finally:
+            self._feature = previous
+
+    def export_entries(self) -> Dict[str, List[Dict[str, str]]]:
+        return {feature: list(entries) for feature, entries in self._entries.items() if entries}
+
+    def _record_entry(self, kind: str, path: str, key: str = '', backup: str = '') -> None:
+        entry = {'kind': kind, 'path': path}
+        if key:
+            entry['key'] = key
+        if backup:
+            entry['backup'] = backup
+        entries = self._entries.setdefault(self._feature, [])
+        if entry not in entries:
+            entries.append(entry)
+
+    def _record(self, path: str, description: str) -> None:
+        self.changes.append(description)
+        self._changed.append(path)
+        userinfo_logger.info('%s%s', '[dry-run] ' if self.dry_run else '', description)
+
+    def write_block(self, path: str, key: str, lines: List[str]) -> bool:
+        """Create or update the marker block *key* in *path*."""
+        if block_matches(path, key, lines):
+            self._record_entry('block', path, key)
+            return False
+        self._record(path, 'Update %s block in %s' % (key, path))
+        self._record_entry('block', path, key)
+        if self.read_only:
+            return True
+        content = read(path)
+        block = block_text(key, lines)
+        pattern = block_pattern(key)
+        if pattern.search(content):
+            content = pattern.sub(block, content)
+        else:
+            if content and not content.endswith('\n'):
+                content += '\n'
+            if content:
+                content += '\n'
+            content += block
+        _atomic_write(path, content)
+        return True
+
+    def remove_block(self, path: str, key: str) -> bool:
+        """Remove the marker block *key* from *path* if present."""
+        content = read(path)
+        if not block_pattern(key).search(content):
+            return False
+        self._record(path, 'Remove %s block from %s' % (key, path))
+        if self.read_only:
+            return True
+        _atomic_write(path, block_pattern(key).sub('', content))
+        return True
+
+    def write_file(
+        self,
+        path: str,
+        content: str,
+        mode: int = 0o644,
+        description: Optional[str] = None,
+        backup: str = '',
+    ) -> bool:
+        """Write a fully owned file, unless it already has the wanted content."""
+        self._record_entry('file', path, backup=backup)
+        existing = read(path)
+        if existing == content:
+            try:
+                if (os.stat(path).st_mode & 0o777) == mode:
+                    return False
+            except OSError:
+                return False
+        self._record(path, description or 'Write %s' % (path,))
+        if self.read_only:
+            return True
+        _atomic_write(path, content)
+        os.chmod(path, mode)
+        return True
+
+    def append_once(self, path: str, line: str, description: Optional[str] = None) -> bool:
+        """Append *line* to *path* only if an identical line is not present."""
+        content = read(path)
+        if line in content.splitlines():
+            return False
+        self._record(path, description or 'Add line to %s' % (path,))
+        if self.read_only:
+            return True
+        if content and not content.endswith('\n'):
+            content += '\n'
+        _atomic_write(path, content + line + '\n')
+        return True
+
+    def replace_line(self, path: str, pattern: str, replacement: str, description: Optional[str] = None) -> bool:
+        """Rewrite lines matching *pattern* to *replacement* (single line)."""
+        content = read(path)
+        regex = re.compile(pattern, re.MULTILINE)
+        if regex.search(content):
+            new_content = regex.sub(replacement, content)
+        else:
+            new_content = content + ('' if not content or content.endswith('\n') else '\n') + replacement + '\n'
+        if new_content == content:
+            return False
+        self._record(path, description or 'Update %s' % (path,))
+        if self.read_only:
+            return True
+        _atomic_write(path, new_content)
+        return True
+
+    def remove_line(self, path: str, line: str, description: Optional[str] = None) -> bool:
+        content = read(path)
+        lines = content.splitlines(keepends=True)
+        if not any(existing.rstrip('\n') == line for existing in lines):
+            return False
+        self._record(path, description or 'Remove line from %s' % (path,))
+        if self.read_only:
+            return True
+        kept = [existing for existing in lines if existing.rstrip('\n') != line]
+        _atomic_write(path, ''.join(kept))
+        return True
+
+    def rewrite(
+        self,
+        path: str,
+        transform: 'Callable[[str], str]',
+        description: Optional[str] = None,
+    ) -> bool:
+        """Apply *transform* to the current content of *path* and write it back."""
+        content = read(path)
+        new_content = transform(content)
+        if new_content == content:
+            return False
+        self._record(path, description or 'Update %s' % (path,))
+        if self.read_only:
+            return True
+        _atomic_write(path, new_content)
+        return True
+
+    def remove_file(self, path: str, description: Optional[str] = None) -> bool:
+        if not os.path.exists(path) and not os.path.islink(path):
+            return False
+        self._record(path, description or 'Remove %s' % (path,))
+        if self.read_only:
+            return True
+        try:
+            os.unlink(path)
+        except OSError as exc:
+            userinfo_logger.warning('Could not remove %s: %s', path, exc)
+            return False
+        return True
+
+    def restore_from_backup(self, path: str, backup_root: str) -> bool:
+        """Restore *path* from ``backup_root``/``path`` if a copy exists."""
+        source = os.path.join(backup_root, backup_relative_path(path))
+        if not os.path.isfile(source):
+            return False
+        self._record(path, 'Restore %s from %s' % (path, source))
+        if self.read_only:
+            return True
+        directory = os.path.dirname(path) or '.'
+        if directory and not os.path.isdir(directory):
+            os.makedirs(directory, exist_ok=True)
+        with open(source, 'rb') as handle:
+            data = handle.read()
+        descriptor, temporary_path = tempfile.mkstemp(prefix='.domain-join-', dir=directory)
+        try:
+            with os.fdopen(descriptor, 'wb') as handle:
+                handle.write(data)
+            os.replace(temporary_path, path)
+        except BaseException:
+            try:
+                os.unlink(temporary_path)
+            except OSError:
+                pass
+            raise
+        return True

@@ -1,19 +1,26 @@
 #!/usr/bin/env python3
-# SPDX-FileCopyrightText: 2022-2025 Univention GmbH
+# SPDX-FileCopyrightText: 2017-2025 Univention GmbH
 # SPDX-License-Identifier: AGPL-3.0-only
 
-from typing import Dict
+"""Interface implemented by each distribution family."""
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from univention_domain_join.context import JoinContext
 
 
 class AbstractJoiner(object):
-    def __init__(self, ucr_variables: Dict[str, str], admin_username: str, admin_pw: str, dc_ip: str, skip_login_manager: bool, config_ssh: bool, config_sudo: bool, login_filter: str, force_ucs_dns: bool, no_ntp_update: bool) -> None:
+    family = ''
+
+    def check_if_join_is_possible_without_problems(self, context: 'JoinContext') -> None:
         raise NotImplementedError()
 
-    def check_if_join_is_possible_without_problems(self) -> None:
+    def create_backup_of_config_files(self, context: 'JoinContext') -> None:
         raise NotImplementedError()
 
-    def create_backup_of_config_files(self) -> None:
+    def join_domain(self, context: 'JoinContext') -> int:
         raise NotImplementedError()
 
-    def join_domain(self) -> None:
+    def snapshot_state(self, context: 'JoinContext', result: str) -> None:
         raise NotImplementedError()

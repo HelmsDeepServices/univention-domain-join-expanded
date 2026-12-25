@@ -1,125 +1,145 @@
 # SPDX-FileCopyrightText: 2017-2025 Univention GmbH
 # SPDX-License-Identifier: AGPL-3.0-only
+#
+# Builds and publishes the four source packages to a static apt + dnf repository
+# (GitHub Pages / Cloudflare Pages layout). The pilot matrix is Debian 12,
+# Debian 13, Ubuntu 24.04 and Rocky Linux 9; extend the matrices once the
+# repository and upgrade path are proven.
+
+stages:
+  - test
+  - build
+  - publish
+
 variables:
   LANG: "C.UTF-8"
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  DEBIAN_FRONTEND: "noninteractive"
 
 workflow:
   rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_OPEN_MERGE_REQUESTS
-    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_PROTECTED == "true"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "push"
     - if: $CI_PIPELINE_SOURCE == "web"
-    - if: $CI_PIPELINE_SOURCE == "webide"
 
-lint:
-  image: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/python:3.10-bullseye
-  variables:
-    PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+.python:
+  image: python:3.11-bullseye
   cache:
     paths:
       - .cache/pip
   before_script:
-    - printf '\e[0Ksection_start:%d:%s[collapsed=true]\r\e[0K%s\n' "$(date +%s)" apt 'Install dependencies'
     - apt-get -qq update
-    - apt-get -q install --assume-yes libdbus-1-dev libldap2-dev libsasl2-dev
-    - python -V  # Print out python version for debugging
-    - pip install virtualenv
-    - virtualenv --clear venv
-    - . venv/bin/activate
-    - pip install .[dev]
-    - printf '\e[0Ksection_end:%d:%s\r\e[0K\n' "$(date +%s)" apt
+    - apt-get -q install --assume-yes libldap2-dev libsasl2-dev
+    - python -V
+    - pip install --quiet .[dev] pytest
   script:
-    - flake8
-    - isort .
-    - mypy
+    - flake8 univention_domain_join scripts tests
+    - isort --check-only univention_domain_join scripts tests
+    - mypy univention_domain_join
+    - pytest -q
 
-deb:
-  image: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/ubuntu:26.04
-  variables:
-    DEBIAN_FRONTEND: noninteractive
-  before_script:
-    - printf '\e[0Ksection_start:%d:%s[collapsed=true]\r\e[0K%s\n' "$(date +%s)" apt 'Install dependencies'
+lint:
+  extends: .python
+  stage: test
+
+# -- Debian/Ubuntu binary packages -------------------------------------------
+.deb-build:
+  stage: build
+  script:
     - apt-get -qq update
-    - apt-get -q --assume-yes install build-essential
-    - apt-get -q --assume-yes build-dep .
-    - printf '\e[0Ksection_end:%d:%s\r\e[0K\n' "$(date +%s)" apt
-    - find -exec touch -m -h -c -d "@${SOURCE_DATE_EPOCH:-$(dpkg-parsechangelog -STimestamp)}" {} +
-  script: |
-    echo src=$(dpkg-parsechangelog -SSource) >.env
-    echo ver=$(dpkg-parsechangelog -SVersion) >>.env
-    echo dist=$(dpkg-parsechangelog -SDistribution) >>.env
-    . .env
-    dpkg-buildpackage --no-sign
-    dpkg-genchanges -S -O"${src}_${ver}_source.changes"
-    mv ../*univention-domain-join*_*.* .
+    - apt-get -q --assume-yes install build-essential devscripts debhelper dh-python python3-all python3-setuptools python3-dnspython python3-netifaces
+    - ./packaging/build-deb.sh "$PACKAGE"
   artifacts:
     paths:
-      - "*univention-domain-join*_*.*"
-    reports:
-      dotenv: .env
+      - out/*.deb
+      - out/*.dsc
+      - out/*.tar.*
+      - out/*.changes
+    expire_in: 1 week
 
-.upload:
-  interruptible: no
+deb:lib:debian12:
+  extends: .deb-build
+  image: debian:12
   variables:
-    GIT_STRATEGY: none
-  needs:
-    - job: lint
-      artifacts: false
-    - job: deb
-  image: docker-registry.knut.univention.de/knut/dput
+    PACKAGE: lib
+    DIST: bookworm
 
-upload:gitlab:
-  extends: .upload
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_PROTECTED == "true"
-  script: |
-    URL="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/debian_distributions?codename=${dist}"
-    curl --fail --head "$URL" ||
-      curl --fail --request POST --user "PRIVATE-TOKEN:${CI_JOB_TOKEN}" "$URL"
-    dput --force gitlab "${src}_${ver}_amd64.changes"
-
-.launchpad:
-  extends: .upload
+deb:lib:debian13:
+  extends: .deb-build
+  image: debian:13
   variables:
-    KEY: D523B8FD547C464C9EA89D5B5E9F163B66AA3A17  # Univention Corporate Client archive key <packages@univention.de>
-    VAULT_AUTH_ROLE: ubuntu-ppa
-  secrets:
-    GPG_PRIVATE:
-      vault:
-        engine:
-          name: kv-v2
-          path: secret
-        path: ucc/pgp/production/key
-        field: private
-    GPG_SECRET:
-      vault:
-        engine:
-          name: kv-v2
-          path: secret
-        path: ucc/pgp/production/key
-        field: secret
+    PACKAGE: lib
+    DIST: trixie
+
+deb:cli:debian12:
+  extends: .deb-build
+  image: debian:12
+  variables:
+    PACKAGE: cli
+    DIST: bookworm
+
+deb:cli:debian13:
+  extends: .deb-build
+  image: debian:13
+  variables:
+    PACKAGE: cli
+    DIST: trixie
+
+deb:gui:ubuntu2404:
+  extends: .deb-build
+  image: ubuntu:24.04
+  variables:
+    PACKAGE: gui
+    DIST: noble
+
+deb:tui:ubuntu2404:
+  extends: .deb-build
+  image: ubuntu:24.04
+  variables:
+    PACKAGE: tui
+    DIST: noble
+
+# -- RPM packages ------------------------------------------------------------
+.rpm-build:
+  stage: build
   script:
-    - install -o root -g root -m 0755 -d /var/log/apt
+    - dnf -y install rpm-build rpmdevtools python3-devel python3-setuptools
+    - ./packaging/build-rpm.sh
+  artifacts:
+    paths:
+      - out/rpm/**/*.rpm
+    expire_in: 1 week
+
+rpm:rocky9:
+  extends: .rpm-build
+  image: rockylinux:9
+  variables:
+    DIST: el9
+
+# -- Static repository publishing -------------------------------------------
+# Requires CI variables: GPG_PRIVATE_KEY, GPG_KEY_ID and a deploy token for the
+# Pages repository. See doc/packaging.md.
+publish:repo:
+  stage: publish
+  image: debian:12
+  needs:
+    - job: deb:lib:debian12
+      artifacts: true
+    - job: deb:lib:debian13
+      artifacts: true
+    - job: deb:cli:debian12
+      artifacts: true
+    - job: deb:cli:debian13
+      artifacts: true
+    - job: deb:gui:ubuntu2404
+      artifacts: true
+    - job: deb:tui:ubuntu2404
+      artifacts: true
+    - job: rpm:rocky9
+      artifacts: true
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^(lib|cli|tui|gui)-v/
+  script:
     - apt-get -qq update
-    - apt-get -q --assume-yes --no-install-recommends install gpg devscripts python3-distro-info
-    - gpg --batch --pinentry-mode loopback --passphrase-file "$GPG_SECRET" --import "$GPG_PRIVATE"
-    - debsign --no-conf --no-re-sign -p "gpg --batch --pinentry-mode loopback --passphrase-file $GPG_SECRET" -k "$KEY" "${src}_${ver}_source.changes"
-    - dput "ppa:$PPA" "${src}_${ver}_source.changes"
-
-upload:testing:
-  extends: .launchpad
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "push"
-      changes:
-        - debian/changelog
-  variables:
-    PPA: univention-dev/testing
-
-upload:public:
-  extends: .launchpad
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_PROTECTED == "true"
-      changes:
-        - debian/changelog
-      when: manual
-  variables:
-    PPA: univention-dev/ppa
+    - apt-get -q --assume-yes install gnupg aptly createrepo-c dpkg-dev
+    - ./packaging/publish-repo.sh

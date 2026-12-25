@@ -1,0 +1,9 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: univention-domain-join-expanded
+Source: https://github.com/HelmsDeepServices/univention-domain-join-expanded
+
+Files: *
+Copyright: 2017-2025 Univention GmbH
+License: AGPL-3.0-only
+ On Debian systems the full text of the GNU Affero General Public License
+ version 3 can be found in /usr/share/common-licenses/AGPL-3.

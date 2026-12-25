@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2017-2025 Univention GmbH
+# SPDX-License-Identifier: AGPL-3.0-only
+
+"""Text user interface built on ``dialog``/``whiptail``.
+
+The TUI collects the desired state, validates it with the shared configuration
+schema and then hands off to the CLI through ``sudo``. It never performs any
+privileged work itself.
+"""
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from typing import List, Optional, Tuple
+
+from univention_domain_join import config as config_module
+from univention_domain_join.config import JoinConfig
+from univention_domain_join.exit_codes import OK, REQUIRES_DC
+from univention_domain_join.utils.domain import get_master_ip_through_dns
+
+CONFIG_PATH = config_module.DEFAULT_CONFIG_PATH
+
+
+class DialogError(Exception):
+    pass
+
+
+class Dialog:
+    """Thin wrapper around ``dialog`` (or ``whiptail`` when dialog is missing)."""
+
+    def __init__(self) -> None:
+        if shutil.which('dialog'):
+            self.binary = 'dialog'
+        elif shutil.which('whiptail'):
+            self.binary = 'whiptail'
+        else:
+            raise DialogError(
+                'Neither "dialog" nor "whiptail" is installed. Install the dialog package.'
+            )
+
+    def _run(self, args: List[str]) -> Tuple[int, str]:
+        process = subprocess.run(
+            [self.binary] + args,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        output = process.stdout.decode('utf-8', 'replace')
+        if process.returncode == 255:
+            raise KeyboardInterrupt()
+        return process.returncode, output
+
+    def message(self, text: str, title: str = 'Univention Domain Join') -> None:
+        self._run(['--title', title, '--msgbox', text, '20', '78'])
+
+    def yesno(self, text: str, title: str = 'Univention Domain Join') -> bool:
+        code, _ = self._run(['--title', title, '--yesno', text, '20', '78'])
+        return code == 0
+
+    def inputbox(self, text: str, default: str = '', title: str = 'Univention Domain Join', password: bool = False) -> Optional[str]:
+        box = '--passwordbox' if password and self.binary == 'dialog' else '--inputbox'
+        args = ['--title', title]
+        if password and self.binary == 'dialog':
+            # Allow non-ASCII characters in passwords.
+            args.append('--insecure')
+        args.extend([box, text, '12', '78'])
+        if not (password and self.binary == 'dialog'):
+            args.append(default)
+        code, output = self._run(args)
+        if code != 0:
+            return None
+        return output.rstrip('\n')
+
+    def menu(self, text: str, choices: List[Tuple[str, str]], title: str = 'Univention Domain Join') -> Optional[str]:
+        args = ['--title', title, '--menu', text, '22', '78', '14']
+        for tag, label in choices:
+            args.extend([tag, label])
+        code, output = self._run(args)
+        if code != 0:
+            return None
+        return output.strip()
+
+    def checklist(self, text: str, choices: List[Tuple[str, str, bool]], title: str = 'Univention Domain Join') -> Optional[List[str]]:
+        args = ['--title', title, '--checklist', text, '22', '78', '12']
+        for tag, label, checked in choices:
+            args.extend([tag, label, 'on' if checked else 'off'])
+        code, output = self._run(args)
+        if code != 0:
+            return None
+        return [tag.strip('"') for tag in output.split() if tag.strip('"')]
+
+
+def load_config() -> JoinConfig:
+    try:
+        return config_module.load(CONFIG_PATH)
+    except (FileNotFoundError, config_module.ConfigError):
+        return JoinConfig()
+
+
+def edit_features(dialog: Dialog, config: JoinConfig) -> Optional[JoinConfig]:
+    selected = dialog.checklist(
+        'Select the features to enable:',
+        [
+            ('login_manager', 'Configure the login manager (disable for KDE/SDDM or newer GNOME)', config.configure_login_manager),
+            ('ssh', 'Configure SSH keys from LDAP (univention-ssh-key-sync)', config.config_ssh),
+            ('sudo', 'Configure sudo rules from LDAP (univention-sudo-ldap)', config.config_sudo),
+            ('sudo_wrapper', 'Install the sudo.ws wrapper for domain users (sudo-rs systems)', config.install_sudo_wrapper),
+            ('ntp', 'Synchronize time with the UCS DC', config.configure_ntp),
+            ('force_dns', 'Set the UCS DC as the DNS server', config.force_ucs_dns),
+            ('ntp_required', 'Fail if time synchronization cannot be configured', config.ntp_required),
+        ],
+    )
+    if selected is None:
+        return None
+    config.configure_login_manager = 'login_manager' in selected
+    config.config_ssh = 'ssh' in selected
+    config.config_sudo = 'sudo' in selected
+    config.install_sudo_wrapper = 'sudo_wrapper' in selected
+    config.configure_ntp = 'ntp' in selected
+    config.force_ucs_dns = 'force_dns' in selected
+    config.ntp_required = 'ntp_required' in selected
+    return config
+
+
+def prompt_target(dialog: Dialog, config: JoinConfig) -> Optional[JoinConfig]:
+    value = dialog.inputbox(
+        'Enter the UCS domain name or the IP address of the DC:',
+        default=config.dc_ip or config.domain,
+    )
+    if value is None:
+        return None
+    value = value.strip()
+    if not value:
+        return config
+    if value[0].isdigit() or ':' in value:
+        config.dc_ip = value
+        config.domain = ''
+    else:
+        config.domain = value
+        config.dc_ip = ''
+    return config
+
+
+def prompt_login_filter(dialog: Dialog, config: JoinConfig) -> Optional[JoinConfig]:
+    value = dialog.inputbox(
+        'Optional LDAP filter restricting which users may log in (leave empty for none):',
+        default=config.login_filter,
+    )
+    if value is None:
+        return None
+    config.login_filter = value.strip()
+    return config
+
+
+def review(dialog: Dialog, config: JoinConfig) -> bool:
+    lines = [
+        'Domain: %s' % (config.domain or '(none)'),
+        'DC address: %s' % (config.dc_ip or '(none)'),
+        'Administrator: %s' % (config.admin_username,),
+        'Login manager: %s' % ('configure' if config.configure_login_manager else 'skip'),
+        'SSH keys from LDAP: %s' % ('yes' if config.config_ssh else 'no'),
+        'sudo from LDAP: %s' % ('yes' if config.config_sudo else 'no'),
+        'sudo.ws wrapper: %s' % ('yes' if config.install_sudo_wrapper else 'no'),
+        'NTP: %s%s' % (
+            'configure' if config.configure_ntp else 'skip',
+            ' (required)' if config.ntp_required else '',
+        ),
+        'UCS DNS: %s' % ('yes' if config.force_ucs_dns else 'no'),
+        'Login filter: %s' % (config.login_filter or '(none)'),
+        '',
+        'Write this configuration and apply it now?',
+    ]
+    return dialog.yesno('\n'.join(lines), title='Review')
+
+
+def find_cli() -> str:
+    for candidate in ('/usr/bin/univention-domain-join-cli', '/usr/sbin/univention-domain-join-cli'):
+        if os.path.exists(candidate):
+            return candidate
+    return 'univention-domain-join-cli'
+
+
+def run_sudo(command: List[str], stdin: Optional[bytes] = None) -> int:
+    process = subprocess.run(['sudo'] + command, input=stdin)
+    return process.returncode
+
+
+def write_config(config: JoinConfig) -> int:
+    descriptor, path = tempfile.mkstemp(prefix='domain-join-', suffix='.conf')
+    os.close(descriptor)
+    try:
+        config_module.save(config, path)
+        os.chmod(path, 0o644)
+        return run_sudo([find_cli(), '--config', path, '--save-config', CONFIG_PATH])
+    finally:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+
+
+def apply_config(password: Optional[str]) -> int:
+    command = [find_cli(), '--config', CONFIG_PATH]
+    if password:
+        command.extend(['--password-fd', '0'])
+        return run_sudo(command, password.encode())
+    return run_sudo(command)
+
+
+def main() -> int:
+    try:
+        dialog = Dialog()
+    except DialogError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+
+    config: JoinConfig = load_config()
+
+    try:
+        new_config = prompt_target(dialog, config)
+        if new_config is None:
+            return 0
+        config = new_config
+        if config.domain and not config.dc_ip:
+            resolved = get_master_ip_through_dns(config.domain)
+            if resolved:
+                config.dc_ip = resolved
+        new_config = edit_features(dialog, config)
+        if new_config is None:
+            return 0
+        config = new_config
+        new_config = prompt_login_filter(dialog, config)
+        if new_config is None:
+            return 0
+        config = new_config
+
+        try:
+            config.validate()
+        except config_module.ConfigError as exc:
+            dialog.message('The configuration is invalid:\n\n%s' % (exc,), title='Invalid configuration')
+            return 1
+
+        if not review(dialog, config):
+            return 0
+
+        if write_config(config) != OK:
+            dialog.message('Writing %s failed.' % (CONFIG_PATH,), title='Error')
+            return 1
+
+        password = dialog.inputbox(
+            'Password for %s (leave empty if no domain controller changes are needed):' % (config.admin_username,),
+            password=True,
+        )
+        exit_code = apply_config(password or None)
+    except KeyboardInterrupt:
+        return 0
+
+    if exit_code == OK:
+        dialog.message('The domain join was successful. Please reboot the system.', title='Success')
+    elif exit_code == REQUIRES_DC:
+        dialog.message(
+            'Some changes require domain administrator credentials. '
+            'Re-run this tool and provide the password.',
+            title='Credentials required',
+        )
+    else:
+        dialog.message(
+            'The domain join failed (exit code %d). See %s for details.'
+            % (exit_code, config.logfile),
+            title='Failed',
+        )
+    return exit_code
+
+
+if __name__ == '__main__':
+    sys.exit(main())

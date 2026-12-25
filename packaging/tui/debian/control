@@ -1,0 +1,21 @@
+Source: univention-domain-join-expanded-tui
+Section: admin
+Priority: optional
+Maintainer: Univention GmbH <packages@univention.de>
+Build-Depends:
+ debhelper-compat (= 12),
+ python3 (>= 3.9)
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: univention-domain-join-expanded-tui
+Architecture: all
+Depends:
+ python3-univention-domain-join-expanded (>= 1:1.0.0),
+ univention-domain-join-expanded-cli (>= 1:1.0.0),
+ dialog,
+ python3 (>= 3.9),
+ ${misc:Depends},
+Description: Join a Linux client into an UCS domain (text user interface)
+ This package contains the dialog/whiptail based text user interface of
+ Univention Domain Join Expanded.

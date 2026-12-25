@@ -7,8 +7,16 @@ import subprocess
 from typing import Iterable, List, Set
 
 import dns.resolver
-import IPy
-import netifaces
+
+try:
+    import netifaces
+except ImportError:  # pragma: no cover - netifaces is an optional convenience
+    netifaces = None  # type: ignore[assignment]
+
+try:
+    from ipaddress import ip_address
+except ImportError:  # pragma: no cover - Python >= 3.3 always has ipaddress
+    ip_address = None  # type: ignore[assignment]
 
 
 def get_master_ip_through_dns(domain: str) -> str:
@@ -47,11 +55,27 @@ def get_ucs_domainname_of_dns_server() -> str:
 
 
 def get_nameservers() -> Set[str]:
-    output = subprocess.check_output(['resolvectl'])
+    """Return configured nameservers.
+
+    ``resolvectl`` is used when available; otherwise the nameservers are read
+    from ``/etc/resolv.conf`` so that headless systems and containers without
+    systemd-resolved still work.
+    """
+    nameservers = _get_nameservers_via_resolvectl()
+    if nameservers:
+        return nameservers
+    return _get_nameservers_via_resolv_conf()
+
+
+def _get_nameservers_via_resolvectl() -> Set[str]:
+    try:
+        output = subprocess.check_output(['resolvectl'], stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.CalledProcessError):
+        return set()
 
     nameservers = set()
     last_line_was_dns_servers_line = False
-    for line in output.decode().splitlines():
+    for line in output.decode('utf-8', 'replace').splitlines():
         if last_line_was_dns_servers_line and is_only_ip(line):
             nameservers.add(line.strip())
 
@@ -63,15 +87,34 @@ def get_nameservers() -> Set[str]:
     return nameservers
 
 
-def is_only_ip(line: str) -> bool:
+def _get_nameservers_via_resolv_conf(path: str = '/etc/resolv.conf') -> Set[str]:
+    nameservers = set()
     try:
-        IPy.IP(line.strip())
+        with open(path, encoding='utf-8') as handle:
+            for line in handle:
+                stripped = line.strip()
+                if stripped.startswith('nameserver'):
+                    parts = stripped.split()
+                    if len(parts) >= 2 and is_only_ip(parts[1]):
+                        nameservers.add(parts[1])
+    except OSError:
+        return set()
+    return nameservers
+
+
+def is_only_ip(line: str) -> bool:
+    if ip_address is None:  # pragma: no cover
+        return False
+    try:
+        ip_address(line.strip())
         return True
     except ValueError:
         return False
 
 
 def get_all_ip_addresses() -> List[str]:
+    if netifaces is None:
+        return []
     ip_addresses = []
     for interface in netifaces.interfaces():
         # Skip the loopback device.
@@ -83,7 +126,9 @@ def get_all_ip_addresses() -> List[str]:
 
 
 def get_ipv4_addresses(interface: str) -> List[str]:
-    short_addresses = []
+    short_addresses: List[str] = []
+    if netifaces is None:
+        return short_addresses
     if netifaces.AF_INET in netifaces.ifaddresses(interface):
         ipv4_addresses = netifaces.ifaddresses(interface)[netifaces.AF_INET]
         for ipv4_address in ipv4_addresses:
@@ -92,7 +137,9 @@ def get_ipv4_addresses(interface: str) -> List[str]:
 
 
 def get_ipv6_addresses(interface: str) -> List[str]:
-    short_addresses = []
+    short_addresses: List[str] = []
+    if netifaces is None:
+        return short_addresses
     if netifaces.AF_INET6 in netifaces.ifaddresses(interface):
         ipv6_addresses = netifaces.ifaddresses(interface)[netifaces.AF_INET6]
         for ipv6_address in ipv6_addresses:

@@ -9,16 +9,15 @@ import shutil
 import socket
 import subprocess
 import time
-from shutil import copyfile
 from typing import Callable, List, Optional, Tuple
 
+from univention_domain_join.context import JoinContext
 from univention_domain_join.utils.general import execute_as_root
 
 userinfo_logger = logging.getLogger('userinfo')
 debug_logger = logging.getLogger('debugging')
 
-BEGIN_MARKER = '# BEGIN UCS NTP managed by univention-domain-join'
-END_MARKER = '# END UCS NTP managed by univention-domain-join'
+BLOCK_KEY = 'ntp'
 
 
 class NtpConfigurationException(Exception):
@@ -135,10 +134,10 @@ def _target_addresses(host: str) -> List[str]:
     # The daemon status commands print IP addresses (`-n`), so compare against
     # the resolved addresses of the configured server. This makes verification
     # work whether the user passed an IP address or a hostname.
-    addresses = [host]
+    addresses: List[str] = [host]
     try:
         for info in socket.getaddrinfo(host, None, socket.AF_UNSPEC, socket.SOCK_DGRAM):
-            address = info[4][0]
+            address = str(info[4][0])
             if address not in addresses:
                 addresses.append(address)
     except (socket.gaierror, UnicodeError):
@@ -154,45 +153,6 @@ def _line_matches_target(line: str, targets: List[str]) -> bool:
         if token in targets or token.lstrip(_STATUS_CHARS) in targets:
             return True
     return False
-
-
-def _atomic_write(path: str, content: str) -> None:
-    directory = os.path.dirname(path)
-    if directory and not os.path.isdir(directory):
-        os.makedirs(directory, exist_ok=True)
-    temporary_path = '%s.ucs-tmp' % (path,)
-    with open(temporary_path, 'w') as temporary_file:
-        temporary_file.write(content)
-    os.replace(temporary_path, path)
-
-
-def _write_managed_block(path: str, lines: List[str]) -> None:
-    block = '%s\n%s\n%s\n' % (BEGIN_MARKER, '\n'.join(lines), END_MARKER)
-    content = ''
-    if os.path.isfile(path):
-        with open(path) as config_file:
-            content = config_file.read()
-    pattern = re.compile(
-        r'%s\n.*?%s\n?' % (re.escape(BEGIN_MARKER), re.escape(END_MARKER)),
-        re.DOTALL,
-    )
-    if pattern.search(content):
-        new_content = pattern.sub(block, content)
-    else:
-        if content and not content.endswith('\n'):
-            content += '\n'
-        if content:
-            content += '\n'
-        new_content = content + block
-    _atomic_write(path, new_content)
-
-
-def _backup_files(backup_dir: str, files: List[str]) -> None:
-    for path in files:
-        if os.path.isfile(path):
-            destination = os.path.join(backup_dir, path.lstrip('/'))
-            os.makedirs(os.path.dirname(destination), exist_ok=True)
-            copyfile(path, destination)
 
 
 def _synchronize_time_with_ntpdate(dc_ip: str) -> None:
@@ -219,11 +179,15 @@ class BaseNtpConfigurator(object):
 
     def has_config_file(self) -> bool:
         path = self.config_path()
-        return bool(path) and os.path.isfile(path)
+        if not path:
+            return False
+        return os.path.isfile(path)
 
     def files_to_backup(self) -> List[str]:
         path = self.config_path()
-        return [path] if path and os.path.isfile(path) else []
+        if path and os.path.isfile(path):
+            return [path]
+        return []
 
     def is_installed(self) -> bool:
         return any(_command_exists(binary) for binary in self.binaries) or self.has_config_file()
@@ -232,9 +196,17 @@ class BaseNtpConfigurator(object):
         return any(_service_is_active(service) for service in self.services)
 
     def backup(self, backup_dir: str) -> None:
-        _backup_files(backup_dir, self.files_to_backup())
+        from shutil import copyfile
+        for path in self.files_to_backup():
+            if os.path.isfile(path):
+                destination = os.path.join(backup_dir, path.lstrip('/'))
+                os.makedirs(os.path.dirname(destination), exist_ok=True)
+                copyfile(path, destination)
 
-    def write_config(self, dc_ip: str) -> None:
+    def write_config(self, context: JoinContext, dc_ip: str) -> None:
+        raise NotImplementedError()
+
+    def remove_config(self, context: JoinContext) -> None:
         raise NotImplementedError()
 
     def sync_now(self, dc_ip: str) -> None:
@@ -286,16 +258,31 @@ class ChronyConfigurator(BaseNtpConfigurator):
             files.append(dropin)
         return files
 
-    def write_config(self, dc_ip: str) -> None:
+    def write_config(self, context: JoinContext, dc_ip: str) -> None:
         server_line = 'server %s iburst prefer' % (dc_ip,)
         dropin = self._find_dropin()
         if dropin:
-            userinfo_logger.info('Writing chrony source drop-in %s' % (dropin,))
-            _atomic_write(dropin, '%s\n%s\n%s\n' % (BEGIN_MARKER, server_line, END_MARKER))
+            userinfo_logger.info('Writing chrony source drop-in %s', dropin)
+            with context.files.feature('ntp'):
+                context.files.write_file(
+                    dropin,
+                    '# BEGIN UCS NTP managed by univention-domain-join-expanded (%s)\n%s\n'
+                    '# END UCS NTP managed by univention-domain-join-expanded (%s)\n'
+                    % (BLOCK_KEY, server_line, BLOCK_KEY),
+                    backup=dropin,
+                )
             return
         path = self.config_path()
-        userinfo_logger.info('Writing chrony configuration in %s' % (path,))
-        _write_managed_block(path, [server_line])
+        userinfo_logger.info('Writing chrony configuration in %s', path)
+        with context.files.feature('ntp'):
+            context.files.write_block(path, BLOCK_KEY, [server_line])
+
+    def remove_config(self, context: JoinContext) -> None:
+        dropin = self._find_dropin()
+        with context.files.feature('ntp'):
+            if dropin:
+                context.files.remove_file(dropin, description='Remove chrony drop-in %s' % (dropin,))
+            context.files.remove_block(self.config_path(), BLOCK_KEY)
 
     def _selected_target(self, dc_ip: str) -> bool:
         # `chronyc -n sources` prints one line per source; the currently
@@ -323,7 +310,7 @@ class ChronyConfigurator(BaseNtpConfigurator):
 class NtpdConfigurator(BaseNtpConfigurator):
     name = 'ntpd'
     binaries = ('ntpd',)
-    services = ('ntp', 'ntpd')
+    services: Tuple[str, ...] = ('ntp', 'ntpd')
 
     def __init__(self) -> None:
         if os.path.isfile('/etc/ntpsec/ntp.conf'):
@@ -337,10 +324,15 @@ class NtpdConfigurator(BaseNtpConfigurator):
     def config_path(self) -> str:
         return self._config
 
-    def write_config(self, dc_ip: str) -> None:
+    def write_config(self, context: JoinContext, dc_ip: str) -> None:
         path = self.config_path()
-        userinfo_logger.info('Writing %s configuration in %s' % (self.name, path))
-        _write_managed_block(path, ['server %s iburst prefer' % (dc_ip,)])
+        userinfo_logger.info('Writing %s configuration in %s', self.name, path)
+        with context.files.feature('ntp'):
+            context.files.write_block(path, BLOCK_KEY, ['server %s iburst prefer' % (dc_ip,)])
+
+    def remove_config(self, context: JoinContext) -> None:
+        with context.files.feature('ntp'):
+            context.files.remove_block(self.config_path(), BLOCK_KEY)
 
     def _selected_target(self, dc_ip: str) -> bool:
         # `ntpq -n -p` prints peers; the tally code is the first character:
@@ -420,14 +412,19 @@ class TimesyncdConfigurator(BaseNtpConfigurator):
                         fallback_servers = value.split()
         return ntp_servers, fallback_servers
 
-    def write_config(self, dc_ip: str) -> None:
+    def write_config(self, context: JoinContext, dc_ip: str) -> None:
         ntp_servers, fallback_servers = self._existing_servers()
         servers = [dc_ip] + [server for server in ntp_servers if server != dc_ip]
         lines = ['[Time]', 'NTP=%s' % (' '.join(servers),)]
         if fallback_servers:
             lines.append('FallbackNTP=%s' % (' '.join(fallback_servers),))
-        userinfo_logger.info('Writing systemd-timesyncd drop-in %s' % (self.dropin,))
-        _atomic_write(self.dropin, '\n'.join(lines) + '\n')
+        userinfo_logger.info('Writing systemd-timesyncd drop-in %s', self.dropin)
+        with context.files.feature('ntp'):
+            context.files.write_file(self.dropin, '\n'.join(lines) + '\n', backup=self.dropin)
+
+    def remove_config(self, context: JoinContext) -> None:
+        with context.files.feature('ntp'):
+            context.files.remove_file(self.dropin, description='Remove systemd-timesyncd drop-in %s' % (self.dropin,))
 
     def _selected_target(self, dc_ip: str) -> bool:
         if not _command_exists('timedatectl'):
@@ -493,33 +490,51 @@ class NtpConfigurator(object):
         return self._configurator
 
     @execute_as_root
-    def backup(self, backup_dir: str) -> None:
+    def backup(self, context: JoinContext) -> None:
         configurator = self._get()
-        if configurator is not None:
-            configurator.backup(backup_dir)
+        if configurator is not None and not context.read_only:
+            configurator.backup(context.ensure_backup_dir())
 
     @execute_as_root
-    def configure_time_sync(self, dc_ip: str, no_ntp_update: bool) -> None:
-        if no_ntp_update:
+    def configure_time_sync(self, context: JoinContext) -> None:
+        if not context.configure_ntp:
+            self.revert_time_sync(context)
             return
+        dc_ip = context.dc_host
         configurator = self._get()
         if configurator is None:
             userinfo_logger.warning(
                 'Falling back to a one-time time synchronization with the DC via ntpdate.'
             )
-            _synchronize_time_with_ntpdate(dc_ip)
+            if not context.read_only:
+                _synchronize_time_with_ntpdate(dc_ip)
+            return
+        if context.read_only:
+            configurator.write_config(context, dc_ip)
             return
         if not ntp_server_responds(dc_ip):
-            raise NtpConfigurationException(
+            message = (
                 'The NTP server %s does not respond on UDP port 123, so time synchronization '
                 'cannot be configured. Please make sure the DC is reachable on UDP port 123 or '
                 'use --no-ntp-update.' % (dc_ip,)
             )
+            if context.ntp_required:
+                raise NtpConfigurationException(message)
+            userinfo_logger.warning(message + ' Continuing because ntp_required is false.')
+            return
         userinfo_logger.info(
             'Configuring %s to use the UCS DC (%s) as the preferred NTP server.' % (configurator.name, dc_ip)
         )
-        configurator.write_config(dc_ip)
+        configurator.write_config(context, dc_ip)
         configurator.sync_now(dc_ip)
         userinfo_logger.info(
             'Time synchronization with the DC (%s) via %s is configured.' % (dc_ip, configurator.name)
         )
+
+    @execute_as_root
+    def revert_time_sync(self, context: JoinContext) -> None:
+        configurator = self._get()
+        if configurator is None:
+            return
+        userinfo_logger.info('Removing UCS NTP configuration from %s', configurator.name)
+        configurator.remove_config(context)

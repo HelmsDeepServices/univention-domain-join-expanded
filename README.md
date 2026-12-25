@@ -25,7 +25,26 @@ It will perform the following steps for you:
   - https://github.com/univention/cool-solutions/tree/ucs-5.2/master/univention-sudo-ldap-host
   - https://github.com/univention/cool-solutions/tree/ucs-5.2/master/univention-sudo-ldap-server
   - http://www.sudo.ws/sudo/sudoers.ldap.man.html
-  
+
+## Configuration-driven, idempotent design
+
+Unlike the original script, this tool stores what you asked for in a configuration
+file and converges the machine to that state. Re-running it is safe: it only changes
+what differs, and turning a feature off reverts exactly the changes that feature made.
+
+- **Intent** lives in `/etc/univention/domain-join-expanded.conf` (mode `0600`, root-owned).
+- **Observed state** (UCR snapshot, DNs, machine-secret fingerprint, managed files) lives
+  in `/var/lib/univention-domain-join-expanded/state.json`.
+- The first run must be interactive: it creates the computer object and fetches UCR from
+  the DC. After that, machines can be re-converged **without admin credentials** from the
+  cached state and `/etc/machine.secret`, so a new config can be pushed and re-applied
+  remotely. If a change genuinely needs the DC, the CLI applies all local steps and exits
+  with code `3` so a wrapper can prompt and re-run.
+- The machine secret is **not rotated** on every run; use `--force-secret` to rotate it
+  deliberately.
+- The CLI never prompts. The TUI (`dialog`) and GUI (Qt + `pkexec`) collect the settings,
+  write the config through the CLI, then run the CLI.
+
 Univention Domain Join Extended supports the following Linux distributions:
 
 - `ubuntu2604`
@@ -56,60 +75,111 @@ Univention Domain Join Extended has been tested on UCS 5.2 domains.
 
 Univention Domain Join Extended supports the Gnome and Unity desktop environments. The
 configuration of the login manager of other desktop environments may not work,
-but can be skipped using the `--skip-login-manager` parameter of the
-`univention-domain-join-cli` tool.
+but can be skipped by setting `configure_login_manager = false` (or passing
+`--skip-login-manager`) to `univention-domain-join-cli`.
 
 # Limitations:
 
-- The `gui.py` has not been tested. Currently only tested with `cli.py` and the `--skip-login-manager` flag.
-- No apt or yum repository exists for these modifications (yet). Execution of these scripts is accomplished using a Python venv, please see below for instructions. 
-- Support for any Desktop Environments outside of the versions supported in the origonal/official Univention Domain Join application is not yet implemented. This would include newer Unity/GNOME versions found in OS versions newer than Ubuntu 24.04. However, if using a DE that uses SDDM (Such as KDE) you probably do not need to make any changes to it's config, as the SSSD and PAM configuration steps of these scripts may be enough to make it functional. Simply use `--skip-login-manager` in these cases. 
-- If using `--config-sudo` on Ubuntu 26.04: The new rust-based `sudo-rs` does not support sudoers lookup via sssd like the traditional `sudo.ws` does. Since by default, the `sudo` command uses `sudo-rs`, domain users will have to use `sudo.ws` explicitly. To work around this issue, this script will prompt you to install a wrapper that uses `sudo.ws` by default for domain users and retains `sudo-rs` for local users. This wrapper is optional, as sudo will still be configured either way, and domain users can simply run `sudo.ws` if not using the wrapper. Once `sudo-rs` gains this feature, a future update of this script will remove the wrapper if installed on an updated system. Please see Ubuntu bug #2130433.
+- The GUI has been reworked to run unprivileged and call the CLI through `pkexec`, but has not been tested on every desktop environment. The TUI (`univention-domain-join-tui`, using `dialog`) is the recommended interactive front end on servers.
+- Packages and a self-hosted apt/dnf repository are built from this repository; see [doc/packaging.md](doc/packaging.md). The pilot matrix is Debian 12, Debian 13, Ubuntu 24.04 and Rocky Linux 9. A Python venv install is still supported, see below.
+- Support for Desktop Environments outside of the versions supported in the original/official Univention Domain Join application is not yet implemented. This includes newer Unity/GNOME versions in OS versions newer than Ubuntu 24.04. If using a DE that uses SDDM (such as KDE) you probably do not need to change its config, since the SSSD and PAM steps may be enough. Set `configure_login_manager = false` in these cases.
+- If using `--config-sudo` on Ubuntu 26.04: the Rust-based `sudo-rs` does not support sudoers lookup via SSSD like the traditional `sudo.ws`. Domain users therefore have to use `sudo.ws`, or you enable the optional wrapper (`install_sudo_wrapper = true`, or `--install-sudo-wrapper`). The wrapper uses `sudo.ws` for domain users and keeps `sudo-rs` for local users. Once `sudo-rs` gains this feature, the wrapper can be removed by setting the option back to `false`. Please see Ubuntu bug #2130433.
 
-# Usage Reccomendations
+# Usage
 
-```shell
-usage: cli.py [-h] [--username USERNAME] [--password PASSWORD] [--password-file FILE] [--skip-login-manager] [--domain DOMAIN] [--dc-ip IP]
-              [--force-ucs-dns] [--no-ntp-update] [--logfile FILE]
-
-Tool for joining a client computer into an UCS domain.
-
-options:
-  -h, --help            show this help message and exit
-  --username USERNAME   User name of a domain administrator
-  --password PASSWORD   Password for the domain administrator
-  --password-file FILE  Path to a file, containing the password for the domain administrator
-  --skip-login-manager  Do not configure the login manager
-  --config-ssh          Configure SSH to check SSH keys against LDAP directory (compatibility with ssh key attributes added with cool-solutions/univention-ssh-key-sync)
-  --config-sudo         Configure sudo to use LDAP for sudoers rules (similar to cool-solutions/univention-sudo-ldap-host, compatibility with sudo-rules created with cool-solutions/univention-sudo-ldap-server)
-  --login-filter FILTER LDAP filter to restrict which users/groups can log in (e.g., "(memberOf=cn=allowed_group,cn=groups,dc=example,dc=com)"). Configures ldap_access_filter in SSSD.
-  --domain DOMAIN       Domain name. Can be left out if the domain is configured for this system
-  --dc-ip IP            IP address of the UCS domain controller to join to. Can be used if --domain does not work. If unsure, use the IP of the UCS Master
-  --force-ucs-dns       Change the system DNS settings and set the UCS DC as DNS nameserver (default is to use the standard network settings, but make
-                        sure the your system can resolve the hostname of the UCS DC and the UCS master system)
-  --no-ntp-update       Do not synchronize time with the DC via ntp
-  --logfile, -L FILE    Path to log file /var/log/univention/domain-join-cli.log
+```
+usage: univention-domain-join-cli [-h] [--config FILE] [--save-config FILE]
+                                  [--adopt] [--check] [--dry-run]
+                                  [--refresh-ucr] [--force-secret]
+                                  [--username USERNAME] [--password PASSWORD]
+                                  [--password-file FILE] [--password-fd FD]
+                                  [--skip-login-manager]
+                                  [--configure-login-manager] [--config-ssh]
+                                  [--config-sudo] [--install-sudo-wrapper]
+                                  [--login-filter LOGIN_FILTER]
+                                  [--domain DOMAIN] [--dc-ip IP]
+                                  [--force-ucs-dns] [--no-ntp-update]
+                                  [--ntp-required] [--logfile FILE]
 ```
 
-- When using the CLI on a machine with no supported desktop environment installed, use `--skip-login-manager`
-- When using the CLI inside a Proxmox LXC container, use `--no-ntp-update` since NTP is handled on the host OS. Ensure that your Proxmox host is configured to use the NTP server of your Univention Corperate Server instance. 
-- When using an unsupported Desktop Environment such as:
-  - Unity/GNOME versions found in OS newer than Ubuntu 24.04
-  - Any other Desktop Environments such as KDE      
-  
-  Use `--skip-login-manager`. In some cases, such as KDE and SDDM, you may not need to perform any additional changes to make your GUI login manager work. The "login manager" updates that are part of these scripts are only intended/nessisary for Unity/GNOME. 
+New, config-driven options:
+
+- `--config FILE` — read the desired state from FILE (default
+  `/etc/univention/domain-join-expanded.conf`). Explicit flags override the file for
+  that run.
+- `--save-config FILE` — validate and write the configuration without applying it.
+  The wrappers use this to persist the settings.
+- `--check` — report drift and exit non-zero if the machine does not match the config.
+  Never writes anything and never contacts the DC.
+- `--dry-run` — show what would change without changing anything.
+- `--adopt` — inspect an already joined machine, synthesize the config and state, and
+  manage it from then on. Does not contact the DC and does not rotate the secret.
+- `--refresh-ucr` — fetch UCR variables from the DC (requires credentials). Use this
+  after a hostname, DC or OU change.
+- `--force-secret` — rotate `/etc/machine.secret` and update the LDAP object.
+
+The historical flags (`--username`, `--password`, `--password-file`, `--skip-login-manager`,
+`--config-ssh`, `--config-sudo`, `--login-filter`, `--domain`, `--dc-ip`, `--force-ucs-dns`,
+`--no-ntp-update`, `--logfile`) are unchanged.
+
+Exit codes: `0` success, `1` error, `2` usage error, `3` an interactive run with domain
+administrator credentials is required. The CLI never prompts; wrappers read the exit
+code and re-prompt for credentials when needed.
+
+Typical flow:
+
+```shell
+# First run (interactive; create the object and cache UCR):
+sudo univention-domain-join-cli --domain example.com --dc-ip 10.0.0.4 \
+     --username Administrator --password-file /root/admin.pw --config-ssh \
+     --save-config /etc/univention/domain-join-expanded.conf
+
+# Later re-runs converge from the config, without credentials:
+sudo univention-domain-join-cli --config /etc/univention/domain-join-expanded.conf
+
+# Check for drift (exit 1 if the machine differs from the config):
+sudo univention-domain-join-cli --config /etc/univention/domain-join-expanded.conf --check
+```
+
+- When using the CLI on a machine with no supported desktop environment installed, set
+  `configure_login_manager = false` (or pass `--skip-login-manager`).
+- When using the CLI inside a Proxmox LXC container, disable NTP (`configure_ntp = false`
+  or `--no-ntp-update`) since NTP is handled on the host OS. Ensure that your Proxmox host
+  is configured to use the NTP server of your Univention Corporate Server instance.
+- For an unsupported desktop environment (newer Unity/GNOME, KDE, ...), set
+  `configure_login_manager = false`. In many cases, such as KDE with SDDM, no further
+  changes are needed for the GUI login manager to work.
 
 # Download and Installation
 
-Use these steps to build and install the source within a Python venv to allow execution of the script without installation to the system. 
+## Packages (recommended)
 
-## Clone the repository 
+Packages are published to a self-hosted apt and dnf repository, and installing them
+replaces the official `univention-domain-join` packages (newer epoch, `Conflicts`/`Replaces`).
+See [doc/packaging.md](doc/packaging.md) for the repository layout, the client setup for apt
+and dnf, and the CI variables used to sign and publish.
+
+```shell
+# Debian/Ubuntu
+sudo apt install univention-domain-join-expanded-cli      # CLI
+sudo apt install univention-domain-join-expanded-tui      # + dialog TUI
+sudo apt install univention-domain-join-expanded-gui      # + Qt GUI (pkexec)
+
+# Rocky/Alma/RHEL/Fedora
+sudo dnf install univention-domain-join-expanded-cli
+```
+
+## From source in a virtual environment
+
+Use these steps to build and install the source within a Python venv to allow execution of the tools without installing to the system.
+
+### Clone the repository
 
 ```shell
 git clone https://github.com/HelmsDeepServices/univention-domain-join-expanded.git
 ```
 
-## Install Dependencies:
+### Install Dependencies:
 
 Run the appropriate script from the dependencies/ directory for your OS as root.
 
@@ -117,7 +187,7 @@ Run the appropriate script from the dependencies/ directory for your OS as root.
 sudo univention-domain-join-expanded/dependencies/debian12.sh
 ```
 
-## Create a Virtual Environment, enter it, then install the source into the Virtual Environment.
+### Create a Virtual Environment, enter it, then install the source into the Virtual Environment.
 
 ```shell
 cd univention-domain-join-expanded/
@@ -126,15 +196,21 @@ source .venv/bin/activate
 python -m pip install .
 ```
 
-## Attempt to run the `univention-domain-join-cli` tool and test root privileges.
+### Run the tools
+
+The venv installs `univention-domain-join-cli`, `univention-domain-join-tui` and
+`univention-domain-join` entry points. The `scripts/` shims remain for compatibility:
 
 ```shell
+sudo .venv/bin/univention-domain-join-cli --help
 sudo .venv/bin/python scripts/cli.py --help
 ```
 
-## Execution and Cleanup
+### Execution and Cleanup
 
-If you see the help text, the `univention-domain-join-cli` tool should now be functional. Simply replace `--help` in the command above with the flags you need. When finished, you can safely remove the git directory `univention-domain-join-expanded/` completely, as well as some dependencies by running the dependency script you ran origonally with the `-c` flag: 
+If you see the help text, the tool should now be functional. Replace `--help` with the flags
+you need. When finished, you can remove the git directory `univention-domain-join-expanded/`
+and some dependencies by running the dependency script with the `-c` flag:
 
 ```shell
 sudo univention-domain-join-expanded/dependencies/debian12.sh -c
@@ -209,7 +285,8 @@ The `--login-filter` option allows you to restrict which users or groups can log
 
 # Doc
 
-Documentation on how to build and release this package to launchpad can be found [here](doc/dev.md)
+- [doc/dev.md](doc/dev.md) — layout, testing, how to add a distribution or a feature.
+- [doc/packaging.md](doc/packaging.md) — package split, build scripts, repository publishing, client repo setup.
 
 # License
 

@@ -1,0 +1,5 @@
+univention-domain-join-expanded-cli (1:1.0.0) unstable; urgency=medium
+
+  * Initial config-driven, non-interactive command line interface.
+
+ -- Univention GmbH <packages@univention.de>  Thu, 25 Dec 2026 00:00:00 +0000

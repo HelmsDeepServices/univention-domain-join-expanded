@@ -7,21 +7,28 @@ import os
 import subprocess
 from shutil import copyfile
 
+from univention_domain_join.context import JoinContext
 from univention_domain_join.utils.general import execute_as_root
 
 userinfo_logger = logging.getLogger('userinfo')
 
+MKHOMEDIR_CONF = '/usr/share/pam-configs/ucs_mkhomedir'
+LOCAL_GROUPS_CONF = '/usr/share/pam-configs/local_groups'
+GROUP_CONF = '/etc/security/group.conf'
+SUDO_PAM = '/etc/pam.d/sudo'
+BLOCK_KEY = 'pam'
+
 
 class ConflictChecker(object):
     def home_dir_conf_file_exists(self) -> bool:
-        if os.path.isfile('/usr/share/pam-configs/ucs_mkhomedir'):
-            userinfo_logger.warn('Warning: /usr/share/pam-configs/ucs_mkhomedir already exists.')
+        if os.path.isfile(MKHOMEDIR_CONF):
+            userinfo_logger.warn('Warning: %s already exists.', MKHOMEDIR_CONF)
             return True
         return False
 
     def group_conf_file_exists(self) -> bool:
-        if os.path.isfile('/usr/share/pam-configs/local_groups'):
-            userinfo_logger.warn('Warning: /usr/share/pam-configs/local_groups already exists.')
+        if os.path.isfile(LOCAL_GROUPS_CONF):
+            userinfo_logger.warn('Warning: %s already exists.', LOCAL_GROUPS_CONF)
             return True
         return False
 
@@ -29,147 +36,117 @@ class ConflictChecker(object):
 class PamConfigurator(ConflictChecker):
 
     @execute_as_root
-    def backup(self, backup_dir: str) -> None:
-        copy_home_dir_conf = self.home_dir_conf_file_exists()
-        copy_group_conf = self.group_conf_file_exists()
-        if copy_home_dir_conf or copy_group_conf:
+    def backup(self, context: JoinContext) -> None:
+        backup_dir = context.ensure_backup_dir()
+        if self.home_dir_conf_file_exists() or self.group_conf_file_exists():
             os.makedirs(os.path.join(backup_dir, 'usr/share/pam-configs'), exist_ok=True)
-        if copy_home_dir_conf:
-            copyfile(
-                '/usr/share/pam-configs/ucs_mkhomedir',
-                os.path.join(backup_dir, 'usr/share/pam-configs/ucs_mkhomedir')
+        if os.path.isfile(MKHOMEDIR_CONF):
+            copyfile(MKHOMEDIR_CONF, os.path.join(backup_dir, 'usr/share/pam-configs/ucs_mkhomedir'))
+        if os.path.isfile(LOCAL_GROUPS_CONF):
+            copyfile(LOCAL_GROUPS_CONF, os.path.join(backup_dir, 'usr/share/pam-configs/local_groups'))
+        if os.path.isfile(GROUP_CONF):
+            os.makedirs(os.path.join(backup_dir, 'etc/security'), exist_ok=True)
+            copyfile(GROUP_CONF, os.path.join(backup_dir, 'etc/security/group.conf'))
+        if os.path.isfile(SUDO_PAM):
+            os.makedirs(os.path.join(backup_dir, 'etc/pam.d'), exist_ok=True)
+            copyfile(SUDO_PAM, os.path.join(backup_dir, 'etc/pam.d/sudo'))
+
+    def setup_pam(self, context: JoinContext) -> None:
+        with context.files.feature('pam'):
+            context.files.write_file(
+                MKHOMEDIR_CONF,
+                self.mkhomedir_config(),
+                backup=MKHOMEDIR_CONF,
             )
-        if copy_group_conf:
-            copyfile(
-                '/usr/share/pam-configs/local_groups',
-                os.path.join(backup_dir, 'usr/share/pam-configs/local_groups')
+            context.files.write_file(
+                LOCAL_GROUPS_CONF,
+                self.local_groups_config(),
+                backup=LOCAL_GROUPS_CONF,
             )
-        os.makedirs(os.path.join(backup_dir, 'etc/security'), exist_ok=True)
-        copyfile(
-            '/etc/security/group.conf',
-            os.path.join(backup_dir, 'etc/security/group.conf')
+            context.files.append_once(
+                GROUP_CONF,
+                self.group_conf_line(),
+                description='Add groups to /etc/security/group.conf',
+            )
+            context.files.rewrite(
+                SUDO_PAM,
+                self._sudo_pam_with_sss,
+                description='Configure sudo PAM for domain users',
+            )
+        if not context.read_only:
+            self.update_pam()
+
+    def revert_pam(self, context: JoinContext) -> None:
+        with context.files.feature('pam'):
+            context.files.remove_file(MKHOMEDIR_CONF)
+            context.files.remove_file(LOCAL_GROUPS_CONF)
+            context.files.remove_line(
+                GROUP_CONF, self.group_conf_line(), description='Remove groups from /etc/security/group.conf'
+            )
+            context.files.rewrite(
+                SUDO_PAM,
+                self._sudo_pam_without_sss,
+                description='Remove SSSD from sudo PAM',
+            )
+        if not context.read_only:
+            self.update_pam()
+
+    def mkhomedir_config(self) -> str:
+        return (
+            'Name: activate mkhomedir\n'
+            'Default: yes\n'
+            'Priority: 900\n'
+            'Session-Type: Additional\n'
+            'Session:\n'
+            '    required    pam_mkhomedir.so umask=0022 skel=/etc/skel\n'
         )
 
-    def setup_pam(self) -> None:
-        self.configure_home_dir_creation()
-        self.add_users_to_requiered_system_groups()
-        self.configure_sudo_pam()
-        self.update_pam()
-
-    @execute_as_root
-    def configure_sudo_pam(self) -> None:
-        userinfo_logger.info('Configuring sudo PAM for domain users')
-        
-        # Ensure sudo PAM includes SSSD for domain user authentication
-        sudo_pam_path = '/etc/pam.d/sudo'
-        
-        # Read existing sudo PAM config
-        try:
-            with open(sudo_pam_path, 'r') as f:
-                lines = f.readlines()
-        except IOError:
-            # Create default sudo PAM config if it doesn't exist
-            lines = []
-        
-        # Check if SSSD is already configured by looking for pam_sss
-        has_sssd = any('pam_sss' in line for line in lines)
-        
-        if not has_sssd:
-            # Remove duplicate @include lines first
-            seen_includes = set()
-            new_lines = []
-            for line in lines:
-                stripped = line.strip()
-                if stripped.startswith('@include'):
-                    if stripped not in seen_includes:
-                        seen_includes.add(stripped)
-                        new_lines.append(line)
-                else:
-                    new_lines.append(line)
-            
-            # Add SSSD authentication before the @include lines
-            sssd_pam_config = '''auth    sufficient pam_sss.so
-account sufficient pam_sss.so
-session sufficient pam_sss.so
-'''
-            
-            # Insert SSSD config before the first @include line
-            insert_index = 0
-            for i, line in enumerate(new_lines):
-                if line.strip().startswith('@include'):
-                    insert_index = i
-                    break
-            else:
-                insert_index = len(new_lines)
-            
-            new_lines.insert(insert_index, sssd_pam_config)
-            
-            with open(sudo_pam_path, 'w') as f:
-                f.writelines(new_lines)
-            userinfo_logger.info('Added SSSD PAM configuration to sudo')
-        else:
-            userinfo_logger.info('SSSD PAM already configured in sudo')
-
-    @execute_as_root
-    def configure_home_dir_creation(self) -> None:
-        userinfo_logger.info('Writing /usr/share/pam-configs/ucs_mkhomedir ')
-
-        home_dir_conf = \
-            'Name: activate mkhomedir\n' \
-            'Default: yes\n' \
-            'Priority: 900\n'\
-            'Session-Type: Additional\n' \
-            'Session:\n' \
-            '    required    pam_mkhomedir.so umask=0022 skel=/etc/skel\n'
-        with open('/usr/share/pam-configs/ucs_mkhomedir', 'w') as conf_file:
-            conf_file.write(home_dir_conf)
-
-    def add_users_to_requiered_system_groups(self) -> None:
-        self.add_groups_to_group_conf()
-        self.write_pam_group_conf()
-
-    @execute_as_root
-    def add_groups_to_group_conf(self) -> None:
-        if self.group_conf_already_ok():
-            return
-
-        userinfo_logger.info('Adding  groups to /etc/security/group.conf ')
-
-        # TODO: Would additional groups be appropriate here?
-        with open('/etc/security/group.conf', 'a') as groups_file:
-            groups_file.write(
-                '*;*;*;Al0000-2400;audio,cdrom,dialout,floppy,plugdev,adm\n'
-            )
-
-    def group_conf_already_ok(self) -> bool:
-        with open('/etc/security/group.conf', 'r') as groups_file:
-            for line in groups_file:
-                if '*;*;*;Al0000-2400;audio,cdrom,dialout,floppy,plugdev,adm\n' in line:
-                    return True
-        return False
-
-    @execute_as_root
-    def write_pam_group_conf(self) -> None:
-        userinfo_logger.info('Adding  groups to /usr/share/pam-configs/local_groups ')
-
-        group_conf = \
-            'Name: activate /etc/security/group.conf\n' \
-            'Default: yes\n' \
-            'Priority: 900\n' \
-            'Auth-Type: Primary\n' \
-            'Auth:\n' \
+    def local_groups_config(self) -> str:
+        return (
+            'Name: activate /etc/security/group.conf\n'
+            'Default: yes\n'
+            'Priority: 900\n'
+            'Auth-Type: Primary\n'
+            'Auth:\n'
             '\t    required    pam_group.so use_first_pass\n'
+        )
 
-        with open('/usr/share/pam-configs/local_groups', 'w') as conf_file:
-            conf_file.write(group_conf)
+    def group_conf_line(self) -> str:
+        return '*;*;*;Al0000-2400;audio,cdrom,dialout,floppy,plugdev,adm'
+
+    def _sudo_pam_with_sss(self, content: str) -> str:
+        if 'pam_sss' in content:
+            return content
+        lines = [line for line in content.splitlines(keepends=True)]
+        deduped = []
+        seen_includes = set()
+        for line in lines:
+            stripped = line.strip()
+            if stripped.startswith('@include'):
+                if stripped in seen_includes:
+                    continue
+                seen_includes.add(stripped)
+            deduped.append(line)
+        sssd_lines = (
+            'auth    sufficient pam_sss.so\n'
+            'account sufficient pam_sss.so\n'
+            'session sufficient pam_sss.so\n'
+        )
+        insert_index = len(deduped)
+        for index, line in enumerate(deduped):
+            if line.strip().startswith('@include'):
+                insert_index = index
+                break
+        deduped.insert(insert_index, sssd_lines)
+        return ''.join(deduped)
+
+    def _sudo_pam_without_sss(self, content: str) -> str:
+        kept = [line for line in content.splitlines(keepends=True) if 'pam_sss.so' not in line]
+        return ''.join(kept)
 
     @execute_as_root
     def update_pam(self) -> None:
         userinfo_logger.info('Updating PAM')
-
         env = os.environ.copy()
         env['DEBIAN_FRONTEND'] = 'noninteractive'
-        subprocess.check_output(
-            ['pam-auth-update', '--force'],
-            env=env, stderr=subprocess.STDOUT
-        )
+        subprocess.check_output(['pam-auth-update', '--force'], env=env, stderr=subprocess.STDOUT)

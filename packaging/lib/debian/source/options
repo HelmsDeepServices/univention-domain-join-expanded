@@ -1,0 +1,4 @@
+tar-ignore = "venv"
+tar-ignore = ".*"
+tar-ignore = "packaging"
+tar-ignore = "tests"

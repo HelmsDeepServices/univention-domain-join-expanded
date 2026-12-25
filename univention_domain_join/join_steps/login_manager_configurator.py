@@ -7,15 +7,29 @@ import os
 import subprocess
 from shutil import copyfile
 
+from univention_domain_join.context import JoinContext
 from univention_domain_join.utils.general import execute_as_root
 
 userinfo_logger = logging.getLogger('userinfo')
 
+LIGHTDM_CONF = '/etc/lightdm/lightdm.conf.d/99-show-manual-userlogin.conf'
+DISPLAY_MANAGER_FILE = '/etc/X11/default-display-manager'
+
+
+class LoginManagerException(Exception):
+    pass
+
 
 class ConflictChecker(object):
     def configuration_conflicts(self) -> bool:
+        if not os.path.isfile(DISPLAY_MANAGER_FILE):
+            userinfo_logger.info(
+                'No login manager configuration found; skipping login manager setup. '
+                'Use --skip-login-manager to silence this message.'
+            )
+            return True
         login_manager = self.determin_used_login_manager()
-        if login_manager in ['lightdm', 'gdm3', 'sddm']:
+        if login_manager in ('lightdm', 'gdm3', 'gdm', 'sddm'):
             return False
         elif login_manager == 'lightdm_account_service':
             userinfo_logger.error('Error: The login won\'t work with your system, because you are using an incompatible login theme.')
@@ -27,7 +41,7 @@ class ConflictChecker(object):
         return True
 
     def determin_used_login_manager(self) -> str:
-        with open('/etc/X11/default-display-manager', 'r') as login_manager_file:
+        with open(DISPLAY_MANAGER_FILE, 'r') as login_manager_file:
             login_manager = os.path.basename(login_manager_file.read()).strip()
 
         # The lightdm config files will be ignored with a certain setup (e.g. in
@@ -39,15 +53,15 @@ class ConflictChecker(object):
         return login_manager
 
     def lightdm_config_file_exists(self) -> bool:
-        if os.path.isfile('/etc/lightdm/lightdm.conf.d/99-show-manual-userlogin.conf'):
-            userinfo_logger.warn('Warning: /etc/lightdm/lightdm.conf.d/99-show-manual-userlogin.conf already exists.')
+        if os.path.isfile(LIGHTDM_CONF):
+            userinfo_logger.warn('Warning: %s already exists.', LIGHTDM_CONF)
             return True
         return False
 
     def kde_greeter_is_installed(self) -> bool:
         return 0 == subprocess.call(
             ['dpkg', '-s', 'lightdm-kde-greeter'],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
 
     def theme_with_accountsservice_is_ok(self) -> bool:
@@ -64,28 +78,22 @@ class ConflictChecker(object):
 class LoginManagerConfigurator(ConflictChecker):
 
     @execute_as_root
-    def backup(self, backup_dir: str) -> None:
+    def backup(self, context: JoinContext) -> None:
         if self.lightdm_config_file_exists():
+            backup_dir = context.ensure_backup_dir()
             os.makedirs(os.path.join(backup_dir, 'etc/lightdm/lightdm.conf.d'), exist_ok=True)
-            copyfile(
-                '/etc/lightdm/lightdm.conf.d/99-show-manual-userlogin.conf',
-                os.path.join(backup_dir, 'etc/lightdm/lightdm.conf.d/99-show-manual-userlogin.conf')
-            )
+            copyfile(LIGHTDM_CONF, os.path.join(backup_dir, 'etc/lightdm/lightdm.conf.d/99-show-manual-userlogin.conf'))
 
-    def enable_login_with_foreign_usernames(self) -> None:
+    def enable_login_with_foreign_usernames(self, context: JoinContext) -> None:
         login_manager = self.determin_used_login_manager()
         if login_manager == 'lightdm':
-            self.enable_login_with_foreign_usernames_for_lightdm()
+            with context.files.feature('login_manager'):
+                context.files.write_file(
+                    LIGHTDM_CONF,
+                    '[SeatDefaults]\ngreeter-show-manual-login=true\ngreeter-hide-users=true\n',
+                    backup=LIGHTDM_CONF,
+                )
 
-    @execute_as_root
-    def enable_login_with_foreign_usernames_for_lightdm(self) -> None:
-        userinfo_logger.info('Writing /etc/lightdm/lightdm.conf.d/99-show-manual-userlogin.conf ')
-
-        lightdm_config = \
-            '[SeatDefaults]\n' \
-            'greeter-show-manual-login=true\n' \
-            'greeter-hide-users=true\n'
-
-        os.makedirs('/etc/lightdm/lightdm.conf.d', exist_ok=True)
-        with open('/etc/lightdm/lightdm.conf.d/99-show-manual-userlogin.conf', 'w') as conf_file:
-            conf_file.write(lightdm_config)
+    def revert_login_manager(self, context: JoinContext) -> None:
+        with context.files.feature('login_manager'):
+            context.files.remove_file(LIGHTDM_CONF)

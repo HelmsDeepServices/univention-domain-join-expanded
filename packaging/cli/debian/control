@@ -1,0 +1,31 @@
+Source: univention-domain-join-expanded-cli
+Section: admin
+Priority: optional
+Maintainer: Univention GmbH <packages@univention.de>
+Build-Depends:
+ debhelper-compat (= 12),
+ python3 (>= 3.9)
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: univention-domain-join-expanded-cli
+Architecture: all
+Depends:
+ python3-univention-domain-join-expanded (>= 1:1.0.0),
+ sssd,
+ libnss-sss,
+ libpam-sss,
+ libsss-sudo,
+ heimdal-clients,
+ sshpass,
+ ntpsec-ntpdate,
+ python3 (>= 3.9),
+ ${misc:Depends},
+Description: Join a Linux client into an UCS domain (command line)
+ This tool performs all steps necessary for joining a Linux computer into an
+ UCS domain. It is non-interactive and driven by a configuration file.
+ .
+ This package contains the command line tool.
+Provides: univention-domain-join-cli
+Conflicts: univention-domain-join-cli
+Replaces: univention-domain-join-cli

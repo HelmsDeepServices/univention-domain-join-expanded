@@ -4,44 +4,47 @@
 
 import logging
 import os
-import subprocess
 
+from univention_domain_join.context import JoinContext
 from univention_domain_join.utils.general import execute_as_root
 
 userinfo_logger = logging.getLogger('userinfo')
 
 
 class RootCertificateProvider(object):
-    def provide_ucs_root_certififcate(self, dc_ip: str) -> None:
+    CERT_PATH = '/etc/univention/ssl/ucsCA/CAcert.pem'
+    ANCHOR_PATH = '/usr/local/share/ca-certificates/UCSdomain.crt'
+
+    def provide_ucs_root_certififcate(self, context: JoinContext) -> None:
         if not self.ucs_root_certificate_available_locally():
-            self.download_ucs_root_certificate(dc_ip)
-            self.add_certificate_to_certificate_store()
+            if context.read_only:
+                userinfo_logger.info('[dry-run] Would download the UCS root certificate from %s', context.dc_host)
+                return
+            self.download_ucs_root_certificate(context)
+            self.add_certificate_to_certificate_store(context)
 
     def ucs_root_certificate_available_locally(self) -> bool:
-        return os.path.isfile('/etc/univention/ssl/ucsCA/CAcert.pem') and \
-            os.path.isfile('/usr/local/share/ca-certificates/UCSdomain.crt')
+        return os.path.isfile(self.CERT_PATH) and os.path.isfile(self.ANCHOR_PATH)
 
     @execute_as_root
-    def download_ucs_root_certificate(self, dc_ip: str) -> None:
-        userinfo_logger.info('Downloading the UCS root certificate to /etc/univention/ssl/ucsCA/CAcert.pem')
-
-        os.makedirs('/etc/univention/ssl/ucsCA', exist_ok=True)
+    def download_ucs_root_certificate(self, context: JoinContext) -> None:
+        import subprocess
+        userinfo_logger.info('Downloading the UCS root certificate to %s', self.CERT_PATH)
+        os.makedirs(os.path.dirname(self.CERT_PATH), exist_ok=True)
         subprocess.check_output(
             [
                 'wget',
                 '--no-check-certificate',
-                '-O', '/etc/univention/ssl/ucsCA/CAcert.pem',
-                'http://%s/ucs-root-ca.crt' % (dc_ip,)
+                '-O', self.CERT_PATH,
+                'http://%s/ucs-root-ca.crt' % (context.dc_host,),
             ],
-            stderr=subprocess.STDOUT
+            stderr=subprocess.STDOUT,
         )
 
     @execute_as_root
-    def add_certificate_to_certificate_store(self) -> None:
+    def add_certificate_to_certificate_store(self, context: JoinContext) -> None:
+        import subprocess
         userinfo_logger.info('Adding the UCS root certificate to the certificate store')
-
-        os.symlink('/etc/univention/ssl/ucsCA/CAcert.pem', '/usr/local/share/ca-certificates/UCSdomain.crt')
-        subprocess.check_output(
-            ['update-ca-certificates'],
-            stderr=subprocess.STDOUT
-        )
+        if not os.path.islink(self.ANCHOR_PATH):
+            os.symlink(self.CERT_PATH, self.ANCHOR_PATH)
+        subprocess.check_output(['update-ca-certificates'], stderr=subprocess.STDOUT)

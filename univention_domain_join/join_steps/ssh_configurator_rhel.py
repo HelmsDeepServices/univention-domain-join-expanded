@@ -4,112 +4,96 @@
 
 import logging
 import os
+import shutil
 import subprocess
-from shutil import copyfile
 
+from univention_domain_join.context import JoinContext
 from univention_domain_join.utils.general import execute_as_root
+from univention_domain_join.utils.managed import has_block
 
 userinfo_logger = logging.getLogger('userinfo')
+
+SSHD_CONFIG = '/etc/ssh/sshd_config'
+LDAP_KEYS_PATH = '/usr/local/bin/ldap-keys.sh'
+BLOCK_KEY = 'ssh'
 
 
 class ConflictChecker(object):
     def sshd_config_exists(self) -> bool:
-        if os.path.isfile('/etc/ssh/sshd_config'):
-            userinfo_logger.warn('Warning: /etc/ssh/sshd_config already exists.')
+        if os.path.isfile(SSHD_CONFIG):
+            userinfo_logger.warn('Warning: %s already exists.', SSHD_CONFIG)
             return True
         return False
 
     def sshd_config_already_configured(self) -> bool:
-        if os.path.isfile('/etc/ssh/sshd_config'):
-            with open('/etc/ssh/sshd_config', 'r') as f:
-                for line in f:
-                    # Check if line starts with AuthorizedKeysCommand (ignoring leading whitespace)
-                    # and is not commented out
-                    stripped_line = line.strip()
-                    if stripped_line.startswith('AuthorizedKeysCommand'):
-                        return True
+        if not os.path.isfile(SSHD_CONFIG):
+            return False
+        if has_block(SSHD_CONFIG, BLOCK_KEY):
+            return True
+        with open(SSHD_CONFIG, 'r') as handle:
+            for line in handle:
+                stripped = line.strip()
+                if stripped.startswith('AuthorizedKeysCommand'):
+                    return True
         return False
 
 
 class SshConfigurator(ConflictChecker):
+    SSHD_CONFIG = SSHD_CONFIG
+    LDAP_KEYS_PATH = LDAP_KEYS_PATH
 
-    @execute_as_root
-    def backup(self, backup_dir: str) -> None:
-        if self.sshd_config_exists():
-            os.makedirs(os.path.join(backup_dir, 'etc/ssh'), exist_ok=True)
-            copyfile(
-                '/etc/ssh/sshd_config',
-                os.path.join(backup_dir, 'etc/ssh/sshd_config')
-            )
-
-    @execute_as_root
-    def setup_ssh(self) -> None:
-        if self.sshd_config_already_configured():
-            userinfo_logger.info('SSH configuration already has AuthorizedKeysCommand, skipping')
-            return
-
-        self.install_ldap_keys_script()
-        self.configure_sshd()
-        self.restart_sshd()
-
-    @execute_as_root
-    def install_ldap_keys_script(self) -> None:
-        userinfo_logger.info('Installing ldap-keys.sh script')
-
-        # Get the script from package data
+    def ldap_keys_source(self) -> str:
         try:
-            import pkg_resources
-            script_source = pkg_resources.resource_filename('univention_domain_join', 'utils/ldap-keys.sh')
-        except Exception as e:
-            # Fallback to using __file__ if pkg_resources is not available
-            userinfo_logger.warning('pkg_resources not available, using fallback: {}'.format(e))
-            script_source = os.path.join(
-                os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                'utils',
-                'ldap-keys.sh'
+            from importlib.resources import files
+            return str(files('univention_domain_join').joinpath('utils/ldap-keys.sh'))
+        except Exception as exc:  # pragma: no cover - very old Pythons
+            userinfo_logger.warning('importlib.resources unavailable, using fallback: %s', exc)
+            return os.path.join(
+                os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'utils', 'ldap-keys.sh'
             )
 
-        if not os.path.exists(script_source):
-            userinfo_logger.error('ldap-keys.sh not found at {}'.format(script_source))
-            raise FileNotFoundError('ldap-keys.sh not found at {}'.format(script_source))
+    @execute_as_root
+    def backup(self, context: JoinContext) -> None:
+        if self.sshd_config_exists():
+            from shutil import copyfile
+            backup_dir = context.ensure_backup_dir()
+            os.makedirs(os.path.join(backup_dir, 'etc/ssh'), exist_ok=True)
+            copyfile(self.SSHD_CONFIG, os.path.join(backup_dir, 'etc/ssh/sshd_config'))
 
-        script_dest = '/usr/local/bin/ldap-keys.sh'
+    def setup_ssh(self, context: JoinContext) -> None:
+        self.install_ldap_keys_script(context)
+        with context.files.feature('ssh'):
+            context.files.write_block(
+                self.SSHD_CONFIG,
+                BLOCK_KEY,
+                [
+                    'AuthorizedKeysCommand %s' % (self.LDAP_KEYS_PATH,),
+                    'AuthorizedKeysCommandUser root',
+                ],
+            )
+        if not context.read_only:
+            self.restart_sshd()
 
-        copyfile(script_source, script_dest)
-        os.chmod(script_dest, 0o755)
-        userinfo_logger.info('Installed ldap-keys.sh to /usr/local/bin')
+    def revert_ssh(self, context: JoinContext) -> None:
+        with context.files.feature('ssh'):
+            context.files.remove_block(self.SSHD_CONFIG, BLOCK_KEY)
+            context.files.remove_file(self.LDAP_KEYS_PATH)
+        if not context.read_only:
+            self.restart_sshd()
 
     @execute_as_root
-    def configure_sshd(self) -> None:
-        userinfo_logger.info('Configuring SSH daemon to use LDAP for SSH keys')
-
-        sshd_config_path = '/etc/ssh/sshd_config'
-
-        with open(sshd_config_path, 'r') as f:
-            lines = f.readlines()
-
-        # Check if the configuration already exists (ignoring commented lines)
-        config_exists = any(line.strip().startswith('AuthorizedKeysCommand') for line in lines)
-
-        if config_exists:
-            userinfo_logger.info('AuthorizedKeysCommand already configured in sshd_config')
+    def install_ldap_keys_script(self, context: JoinContext) -> None:
+        source = self.ldap_keys_source()
+        if not os.path.exists(source):
+            raise FileNotFoundError('ldap-keys.sh not found at %s' % (source,))
+        userinfo_logger.info('Installing ldap-keys.sh to %s', self.LDAP_KEYS_PATH)
+        if context.read_only:
             return
-
-        # Add the configuration to the end of the file
-        with open(sshd_config_path, 'a') as f:
-            f.write('\n# LDAP SSH key authentication\n')
-            f.write('AuthorizedKeysCommand /usr/local/bin/ldap-keys.sh\n')
-            f.write('AuthorizedKeysCommandUser root\n')
-
-        userinfo_logger.info('Added AuthorizedKeysCommand configuration to sshd_config')
+        shutil.copyfile(source, self.LDAP_KEYS_PATH)
+        os.chmod(self.LDAP_KEYS_PATH, 0o755)
 
     @execute_as_root
     def restart_sshd(self) -> None:
         userinfo_logger.info('Restarting SSH daemon')
-
-        subprocess.check_output(
-            ['systemctl', 'restart', 'sshd'],
-            stderr=subprocess.STDOUT
-        )
-
+        subprocess.check_output(['systemctl', 'restart', 'sshd'], stderr=subprocess.STDOUT)
         userinfo_logger.info('SSH daemon restarted successfully')

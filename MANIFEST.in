@@ -1,1 +1,3 @@
 include univention_domain_join/utils/ldap-keys.sh
+include univention_domain_join/data/domain.png
+include univention_domain_join/data/univention_icon.svg

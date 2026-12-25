@@ -1,0 +1,28 @@
+Source: univention-domain-join-expanded
+Section: admin
+Priority: optional
+Maintainer: Univention GmbH <packages@univention.de>
+Build-Depends:
+ debhelper-compat (= 12),
+ python3 (>= 3.9),
+ dh-python,
+ python3-all,
+ python3-setuptools
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: python3-univention-domain-join-expanded
+Architecture: all
+Depends:
+ ${python3:Depends},
+ ${misc:Depends},
+ python3-dnspython | python3-dns,
+ python3-netifaces,
+Description: Python modules used by univention-domain-join-expanded
+ This package contains the join engine, the configuration/state schema and the
+ command line interface of Univention Domain Join Expanded.
+ .
+ It replaces the official univention-domain-join packages.
+Provides: python3-univention-domain-join
+Conflicts: python3-univention-domain-join
+Replaces: python3-univention-domain-join
