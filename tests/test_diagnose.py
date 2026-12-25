@@ -66,11 +66,44 @@ def test_diagnose_user_filter_match(monkeypatch):
         'ldap_uri': 'ldap://dc.x.com:7389',
         'ldap_access_filter': '(memberOf=cn=g,dc=x,dc=com)',
     })
-    monkeypatch.setattr(diagnose, '_ldapsearch', lambda *a, **k: (0, 'dn: uid=bob'))
+    monkeypatch.setattr(
+        diagnose, '_ldapsearch',
+        lambda *a, **k: (0, 'dn: uid=bob\nuid: bob\nuidNumber: 1001\ngidNumber: 1001'),
+    )
     result = diagnose.diagnose(JoinConfig(domain='x.com'), MachineState(), user='bob')
     names = {name: ok for name, ok, _ in result.checks}
-    assert names.get("user 'bob' exists in LDAP") is True
+    assert names.get("SSSD can resolve user 'bob' (objectClass=posixAccount)") is True
+    assert names.get("user 'bob' has uidNumber/gidNumber (required for id)") is True
     assert names.get("user 'bob' matches login filter") is True
+
+
+def test_diagnose_flags_missing_posix_attributes(monkeypatch):
+    monkeypatch.setattr(diagnose.state_module, 'read_machine_secret', lambda *a, **k: 'S')
+    monkeypatch.setattr(diagnose, '_sssd_conf_values', lambda *a, **k: {
+        'ldap_default_bind_dn': 'cn=host,cn=computers,dc=x,dc=com',
+        'ldap_default_authtok': 'S',
+        'ldap_search_base': 'dc=x,dc=com',
+        'ldap_uri': 'ldap://dc.x.com:7389',
+    })
+    monkeypatch.setattr(diagnose, '_ldapsearch', lambda *a, **k: (0, 'dn: uid=bob\nuid: bob'))
+    result = diagnose.diagnose(JoinConfig(domain='x.com'), MachineState(), user='bob')
+    names = {name: ok for name, ok, _ in result.checks}
+    assert names.get("user 'bob' has uidNumber/gidNumber (required for id)") is False
+
+
+def test_sssd_status_offline(monkeypatch):
+    class R:
+        def __init__(self, rc, out=b''):
+            self.returncode = rc
+            self.stdout = out
+
+    def fake_run(cmd, **k):
+        if cmd[:2] == ['systemctl', 'is-active']:
+            return R(0, b'active')
+        return R(0, b'Online status: Offline')
+    monkeypatch.setattr(diagnose.subprocess, 'run', fake_run)
+    ok, detail = diagnose.sssd_status()
+    assert ok is False
 
 
 def test_tui_prompt_target_keeps_domain_when_ip_changes():

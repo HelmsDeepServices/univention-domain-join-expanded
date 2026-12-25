@@ -214,6 +214,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.diagnose is not None:
         from univention_domain_join import diagnose as diagnose_module
         result = diagnose_module.diagnose(config, state, user=args.diagnose or None)
+        # A running-but-offline SSSD backend makes 'id' fail even when direct LDAP
+        # works, so report its state too.
+        online, detail = diagnose_module.sssd_status()
+        result.add('sssd backend online', online, detail)
         print(result.report())
         return OK if result.ok else ERROR
 

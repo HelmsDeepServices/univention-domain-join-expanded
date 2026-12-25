@@ -162,13 +162,52 @@ def diagnose(config: JoinConfig, state: MachineState, user: Optional[str] = None
             'ok' if code == 0 else out.strip().splitlines()[-1] if out.strip() else 'exit %d' % code,
         )
 
-    # 5. If a user was given, check that they resolve and match the filter.
+    # 5. If a user was given, replicate what SSSD actually does. SSSD's default
+    # LDAP schema here is rfc2307: it searches (&(objectClass=posixAccount)
+    # (uid=<name>)) and needs uidNumber/gidNumber to resolve the user. A bare
+    # (uid=...) search can match an entry SSSD will not use, so use the same
+    # filter and attributes.
     if user:
-        code, out = _ldapsearch(bind_dn, secret, uri_host, base, '(|(uid=%s)(sAMAccountName=%s))' % (user, user), 'dn')
-        result.add('user %r exists in LDAP' % (user,), code == 0 and 'dn:' in out.lower(), out.strip()[:200] or 'not found')
+        sssd_filter = '(&(objectClass=posixAccount)(uid=%s))' % (user,)
+        code, out = _ldapsearch(bind_dn, secret, uri_host, base, sssd_filter, 'uid uidNumber gidNumber')
+        found = code == 0 and 'dn:' in out.lower()
+        has_ids = 'uidNumber:' in out and 'gidNumber:' in out
+        result.add(
+            "SSSD can resolve user %r (objectClass=posixAccount)" % (user,),
+            found,
+            out.strip()[:300] or 'not found',
+        )
+        if found:
+            result.add(
+                "user %r has uidNumber/gidNumber (required for id)" % (user,),
+                has_ids,
+                'present' if has_ids else 'missing posix attributes (SSSD cannot produce a UID)',
+            )
         if access_filter:
-            combined = '(&(|(uid=%s)(sAMAccountName=%s))%s)' % (user, user, access_filter)
+            combined = '(&(objectClass=posixAccount)(uid=%s)%s)' % (user, access_filter)
             code, out = _ldapsearch(bind_dn, secret, uri_host, base, combined, 'dn')
-            result.add('user %r matches login filter' % (user,), code == 0 and 'dn:' in out.lower(), out.strip()[:200] or 'no match')
+            result.add("user %r matches login filter" % (user,), code == 0 and 'dn:' in out.lower(), out.strip()[:200] or 'no match')
 
     return result
+
+
+def sssd_status() -> Tuple[bool, str]:
+    """Report whether sssd is running and whether its backend is online.
+
+    Returns (ok, detail). Uses ``sssctl domain-status`` when available, else
+    ``systemctl is-active sssd``. A running-but-offline backend is the state
+    that makes ``id`` fail while direct LDAP works.
+    """
+    try:
+        active = subprocess.run(['systemctl', 'is-active', 'sssd'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    except FileNotFoundError:
+        return True, 'systemctl not available; skipped'
+    if active.returncode != 0:
+        return False, 'sssd is not active: %s' % (active.stdout.decode('utf-8', 'replace').strip(),)
+    try:
+        status = subprocess.run(['sssctl', 'domain-status'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=20)
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return True, 'sssd active (sssctl unavailable)'
+    output = status.stdout.decode('utf-8', 'replace')
+    online = 'Online status: Online' in output
+    return online, output.strip()[:400] if output.strip() else 'sssctl produced no output'
