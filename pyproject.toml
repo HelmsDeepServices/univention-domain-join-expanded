@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2017-2025 Univention GmbH
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# A build-system declaration makes pip use PEP 660 editable installs (via a
+# modern setuptools) instead of the legacy `setup.py develop` path. The legacy
+# path can resolve a stale `build/` tree left over from an older checkout,
+# which makes `import univention_domain_join.cli` fail even though the source
+# is correct.
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"

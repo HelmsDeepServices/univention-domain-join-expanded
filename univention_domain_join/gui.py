@@ -21,6 +21,7 @@ from PyQt5.QtGui import QFontMetrics, QIcon, QPixmap, QRegExpValidator
 from PyQt5.QtWidgets import QAction, QApplication, QBoxLayout, QCheckBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMenuBar, QMessageBox, QPushButton, QVBoxLayout, QWidget
 
 from univention_domain_join import config as config_module
+from univention_domain_join import wrapper
 from univention_domain_join.config import JoinConfig
 from univention_domain_join.exit_codes import OK, REQUIRES_DC
 from univention_domain_join.utils.domain import get_master_ip_through_dns, get_ucs_domainname
@@ -78,10 +79,12 @@ class DomainJoinGui(QMainWindow):
         self.setTabOrder(self.admin_username_input, self.admin_password_input)
 
     def load_existing_config(self) -> Optional[JoinConfig]:
-        try:
-            return config_module.load(CONFIG_PATH)
-        except (FileNotFoundError, config_module.ConfigError):
+        # The config file is root-owned (0600); read it through the CLI via
+        # pkexec so the GUI process never needs direct read access. Only prompt
+        # for authentication when a config actually exists.
+        if not wrapper.config_exists():
             return None
+        return wrapper.read_config_with_pkexec()
 
     def build_main_window(self) -> None:
         main_layout = QVBoxLayout()

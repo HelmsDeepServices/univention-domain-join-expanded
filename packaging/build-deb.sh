@@ -41,7 +41,7 @@ mkdir -p "$BUILD" "$OUT_DIR"
 # Assemble the source tree: shared Python sources plus the package's debian/.
 if [ "$PACKAGE" = "lib" ]; then
     cp -a "$ROOT/univention_domain_join" "$BUILD/"
-    cp -a "$ROOT/setup.py" "$ROOT/setup.cfg" "$ROOT/MANIFEST.in" "$ROOT/README.md" "$BUILD/"
+    cp -a "$ROOT/setup.py" "$ROOT/setup.cfg" "$ROOT/pyproject.toml" "$ROOT/MANIFEST.in" "$ROOT/README.md" "$BUILD/"
     cp -a "$ROOT/LICENSES" "$BUILD/"
 else
     # Wrapper source packages only ship their launcher and desktop assets; they

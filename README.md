@@ -89,7 +89,7 @@ but can be skipped by setting `configure_login_manager = false` (or passing
 
 ```
 usage: univention-domain-join-cli [-h] [--config FILE] [--save-config FILE]
-                                  [--adopt] [--check] [--dry-run]
+                                  [--show-config] [--adopt] [--check] [--dry-run]
                                   [--refresh-ucr] [--force-secret]
                                   [--username USERNAME] [--password PASSWORD]
                                   [--password-file FILE] [--password-fd FD]
@@ -109,11 +109,16 @@ New, config-driven options:
   that run.
 - `--save-config FILE` — validate and write the configuration without applying it.
   The wrappers use this to persist the settings.
+- `--show-config` — print the effective configuration (INI) to stdout and exit. The
+  TUI/GUI use this to prefill their forms from the root-owned config file without
+  needing read access to it.
 - `--check` — report drift and exit non-zero if the machine does not match the config.
   Never writes anything and never contacts the DC.
 - `--dry-run` — show what would change without changing anything.
-- `--adopt` — inspect an already joined machine, synthesize the config and state, and
-  manage it from then on. Does not contact the DC and does not rotate the secret.
+- `--adopt` — inspect an already joined machine (`sssd.conf`, `nsswitch.conf`,
+  `sshd_config`, the managed blocks), reconstruct the config and cached state including
+  the machine DN, and manage it from then on. Does not contact the DC and does not
+  rotate the secret. After adoption, `--check` should report no drift.
 - `--refresh-ucr` — fetch UCR variables from the DC (requires credentials). Use this
   after a hostname, DC or OU change.
 - `--force-secret` — rotate `/etc/machine.secret` and update the LDAP object.
@@ -191,10 +196,17 @@ sudo univention-domain-join-expanded/dependencies/debian12.sh
 
 ```shell
 cd univention-domain-join-expanded/
+rm -rf build univention_domain_join.egg-info   # drop any stale build from an older checkout
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install .
+python -m pip install --upgrade pip            # modern pip uses PEP 660 editable installs
+python -m pip install -e .[dev]
 ```
+
+If you previously installed from a different branch, delete and recreate `.venv`
+(or `pip install -e . --force-reinstall`) so the editable install points at the
+current source tree. A stale install shows up as
+`ModuleNotFoundError: No module named 'univention_domain_join.cli'`.
 
 ### Run the tools
 

@@ -20,7 +20,7 @@ trap 'rm -rf "$WORK"' EXIT
 STAGE="$WORK/$NAME-$VERSION"
 mkdir -p "$STAGE"
 cp -a "$ROOT/univention_domain_join" "$STAGE/"
-cp -a "$ROOT/setup.py" "$ROOT/setup.cfg" "$ROOT/MANIFEST.in" "$ROOT/README.md" "$STAGE/"
+cp -a "$ROOT/setup.py" "$ROOT/setup.cfg" "$ROOT/pyproject.toml" "$ROOT/MANIFEST.in" "$ROOT/README.md" "$STAGE/"
 cp -a "$ROOT/univention-domain-join.svg" "$ROOT/univention-domain-join.desktop" \
       "$ROOT/com.univention.univention-domain-join.policy" "$STAGE/"
 cp -a "$ROOT/LICENSES" "$STAGE/"

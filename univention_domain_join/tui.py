@@ -17,6 +17,7 @@ import tempfile
 from typing import List, Optional, Tuple
 
 from univention_domain_join import config as config_module
+from univention_domain_join import wrapper
 from univention_domain_join.config import JoinConfig
 from univention_domain_join.exit_codes import OK, REQUIRES_DC
 from univention_domain_join.utils.domain import get_master_ip_through_dns
@@ -93,10 +94,13 @@ class Dialog:
 
 
 def load_config() -> JoinConfig:
-    try:
-        return config_module.load(CONFIG_PATH)
-    except (FileNotFoundError, config_module.ConfigError):
-        return JoinConfig()
+    """Read the existing config through the CLI (it is root-owned, 0600).
+
+    Falls back to a blank configuration when there is nothing to read or the
+    user cancels the ``sudo`` prompt.
+    """
+    config = wrapper.read_config_with_sudo()
+    return config or JoinConfig()
 
 
 def edit_features(dialog: Dialog, config: JoinConfig) -> Optional[JoinConfig]:
