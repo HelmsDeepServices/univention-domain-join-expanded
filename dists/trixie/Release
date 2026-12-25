@@ -1,24 +1,24 @@
 Architectures: amd64
 Codename: trixie
 Components: main
-Date: Fri, 25 Dec 2026 22:16:49 +0000
+Date: Fri, 25 Dec 2026 23:07:13 +0000
 Description: Univention Domain Join Expanded packages for trixie
 Label: univention-domain-join-expanded
 Origin: Univention Domain Join Expanded
 Suite: trixie
 MD5Sum:
- 246c9c64cc08ababf6a9276aefc2ea72              251 Release
- 5e017d809cf070a98bac1b304fb0a37c            29214 main/binary-amd64/Packages
- 90f7c37a03b5796ba6f2d57b1c055acc             6132 main/binary-amd64/Packages.gz
+ 776e5d2893e210575fa8368d42886e4f              251 Release
+ 7810bb39a71c883a1e8ac12cc6e8c88f            33496 main/binary-amd64/Packages
+ 18a0ca20b7302d340d1d4a9cf257ff5b             6881 main/binary-amd64/Packages.gz
 SHA1:
- 5909c94fb12e2677718fecf0e5c6f31c0fbedbcb              251 Release
- c80ad804e2aaa17f4bcf75c70758596b049c2297            29214 main/binary-amd64/Packages
- 5fef5891a2358aa2796871e67496f8c679ac36bd             6132 main/binary-amd64/Packages.gz
+ cad0bb2a85133f336ade74ef4299580479caab33              251 Release
+ 9a7d1dff134b1fee6dbac5a69796e015b3dfa20b            33496 main/binary-amd64/Packages
+ d5e7232aa55acfc9a3ae51cf45e380bd4af98042             6881 main/binary-amd64/Packages.gz
 SHA256:
- 9516767b60b3c014358adb84b837594b7ee0c1c8276fe9890bf900edbceff56b              251 Release
- 52af861aaca5d802c99f240e7b677d76ad6a935e063156352b9e742cbc691570            29214 main/binary-amd64/Packages
- 62d9bd428d0ac3610b43d65a5664425e048ec2d84a6224598fa126f6668f8af6             6132 main/binary-amd64/Packages.gz
+ abe6c802ea03c0f2e282970b740a5d4056d86b741ea4868a46cbac77641e4dc3              251 Release
+ 6890dd5a1ccfadc67c135420586a76ce8d59b15dbfd2a6e941660bb46c382ffc            33496 main/binary-amd64/Packages
+ efdde5865276ca0e497dd23ee87f0a894862b4d2e98209621c964129f3841b88             6881 main/binary-amd64/Packages.gz
 SHA512:
- 572d3bd6881da90ab7de2e49816706056577ad329bfa64b4f2bc1b66211d88a0303a9c63ff5c7d5b860c3c7042053c73174832ac587bee8e7ebb9ae7e156d55a              251 Release
- f11e5562d6dc01092153e2d3ac89ef1ba59510459c921c307df91219138fb62594a06cb4ba3cb2f515dfe34ad6ab94c757f8f441b22d8b60cc56fd17716f0cb2            29214 main/binary-amd64/Packages
- f83a396256bcef849cc273709fa386fbaf36d727365b103363fd4ebfc5d1770b6d5e3dcbac4aea0d07aa7f19a11c0637b504270cc00254604399a6e84e06c39d             6132 main/binary-amd64/Packages.gz
+ 14943bf3dcef14cd1d2a006808096ebf08909ef5abca279a7c231a92baeabecf28316ddd1a8728ac81b032b92fe3bf28f034110a9266928d99a005e893323ed0              251 Release
+ 5c8cd11aa2be7763e6a6c73e4d024602d95d32629a2b1fdda7596cc4317dc80d4eaf9f05edb9712d8150aca7255fc1e2698de275a382824766afb17d2f57b1bc            33496 main/binary-amd64/Packages
+ fefb437de7d80720c5e4b6c084b0c438332128d0a51cee5dedac969ae92a88ce367bec07a06436ae64f96dbbf3938b304ecbfc46e9f16cdb86486e59992d8522             6881 main/binary-amd64/Packages.gz
