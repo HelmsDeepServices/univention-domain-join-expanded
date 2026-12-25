@@ -15,6 +15,7 @@ It will perform the following steps for you:
 - Configure PAM
 - Configure SSSD
 - (Optional) Configure NTP
+  - NTP configuration supports `chrony`, `ntpd`, `ntpsec`, and `systemd-timesyncd`. The script auto-detects the time synchronization service in use and configures the UCS DC as the preferred NTP server. If no supported service is found, it falls back to a one-time `ntpdate` synchronization.
 - (Optional) Configures ldap_access_filter in SSSD. Restrict which users/groups can log in. 
 - (Optional) Configure sync of SSH keys from the LDAP directory if the univention-ssh-key-sync Cool Solution is set up on your Domain Controller. 
   - https://help.univention.com/t/cool-solution-sync-ssh-keys-via-ldap/21315
@@ -62,7 +63,6 @@ but can be skipped using the `--skip-login-manager` parameter of the
 
 - The `gui.py` has not been tested. Currently only tested with `cli.py` and the `--skip-login-manager` flag.
 - No apt or yum repository exists for these modifications (yet). Execution of these scripts is accomplished using a Python venv, please see below for instructions. 
-- NTP configuration supports `chrony`, `ntpd`, `ntpsec`, and `systemd-timesyncd`. The script auto-detects the time synchronization service in use and configures the UCS DC as the preferred NTP server. If no supported service is found, it falls back to a one-time `ntpdate` synchronization.
 - Support for any Desktop Environments outside of the versions supported in the origonal/official Univention Domain Join application is not yet implemented. This would include newer Unity/GNOME versions found in OS versions newer than Ubuntu 24.04. However, if using a DE that uses SDDM (Such as KDE) you probably do not need to make any changes to it's config, as the SSSD and PAM configuration steps of these scripts may be enough to make it functional. Simply use `--skip-login-manager` in these cases. 
 - If using `--config-sudo` on Ubuntu 26.04: The new rust-based `sudo-rs` does not support sudoers lookup via sssd like the traditional `sudo.ws` does. Since by default, the `sudo` command uses `sudo-rs`, domain users will have to use `sudo.ws` explicitly. To work around this issue, this script will prompt you to install a wrapper that uses `sudo.ws` by default for domain users and retains `sudo-rs` for local users. This wrapper is optional, as sudo will still be configured either way, and domain users can simply run `sudo.ws` if not using the wrapper. Once `sudo-rs` gains this feature, a future update of this script will remove the wrapper if installed on an updated system. Please see Ubuntu bug #2130433.
 
