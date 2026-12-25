@@ -1,0 +1,86 @@
+Package: python3-univention-domain-join-expanded
+Architecture: all
+Version: 1:0.0.1
+Priority: optional
+Section: admin
+Source: univention-domain-join-expanded
+Maintainer: Univention GmbH <packages@univention.de>
+Installed-Size: 302
+Provides: python3-univention-domain-join
+Depends: python3-dnspython, python3-netifaces, python3:any
+Conflicts: python3-univention-domain-join
+Replaces: python3-univention-domain-join
+Filename: pool/bookworm/python3-univention-domain-join-expanded_0.0.1_all.deb
+Size: 52924
+MD5sum: 9b275cb17b306780ca14de8542435aa8
+SHA1: 7b693ad27ac76335157295500b1c066c2e81cd61
+SHA256: e3d75f8bc5a6a0497ab32de6020e9fe5d96c401bd32e740376efbd4e02c0f9d9
+SHA512: 78c5e94af5f0220d9bce46c23c03b10f1151515e70f6a4562f8081d9f4af5b137cc86451d1d885823a9ceb5ad6302691cfd74b76ab9124698d552badc2a0a624
+Description: Python modules used by univention-domain-join-expanded
+ This package contains the join engine, the configuration/state schema and the
+ command line interface of Univention Domain Join Expanded.
+ .
+ It replaces the official univention-domain-join packages.
+
+Package: univention-domain-join-expanded-cli
+Architecture: all
+Version: 1:0.0.1
+Priority: optional
+Section: admin
+Maintainer: Univention GmbH <packages@univention.de>
+Installed-Size: 10
+Provides: univention-domain-join-cli
+Depends: python3-univention-domain-join-expanded (>= 1:0.0.1), sssd, libnss-sss, libpam-sss, libsss-sudo, heimdal-clients, sshpass, ntpsec-ntpdate, python3 (>= 3.9)
+Conflicts: univention-domain-join-cli
+Replaces: univention-domain-join-cli
+Filename: pool/bookworm/univention-domain-join-expanded-cli_0.0.1_all.deb
+Size: 1792
+MD5sum: 3f2a1735d368c64ec735bf96acdb5e9b
+SHA1: b827b92432e807f4e94e053cb9fb083e472acd62
+SHA256: d326a3393f272db2e7eb80bcb5b7eb14e08b68df95dbd4f9b8c7a385269c469a
+SHA512: 7b86993f7ed1e45f16e4615f972682b11363f82326ab6292ca436f945461b6b237bd59a992cf4276562c4ee7552e4b54c3bec65b46b061f3ff85c3d524925918
+Description: Join a Linux client into an UCS domain (command line)
+ This tool performs all steps necessary for joining a Linux computer into an
+ UCS domain. It is non-interactive and driven by a configuration file.
+ .
+ This package contains the command line tool.
+
+Package: univention-domain-join-expanded-gui
+Architecture: all
+Version: 1:0.0.1
+Priority: optional
+Section: admin
+Maintainer: Univention GmbH <packages@univention.de>
+Installed-Size: 18
+Provides: univention-domain-join
+Depends: python3-univention-domain-join-expanded (>= 1:0.0.1), univention-domain-join-expanded-cli (>= 1:0.0.1), polkitd, pkexec, python3-pyqt5, python3 (>= 3.9)
+Conflicts: univention-domain-join
+Replaces: univention-domain-join
+Filename: pool/bookworm/univention-domain-join-expanded-gui_0.0.1_all.deb
+Size: 3200
+MD5sum: 8d55b2177cbfad9637272d51057975c5
+SHA1: 123aa0056c102905f9fc61b83ecfa53fbd296f79
+SHA256: c11e858d0dc4e4bed77ebfa01257b4279e3e305463582334e53175ce973e03fa
+SHA512: 80bdae9c9a17f167b5fa8d2ed0b15a336c210219926406c0423ef9144eaefe23f5a34119c7bbfac7452c1c6a82e86c7cee8f0bd9ce83f104e1705e6d3f0f8cd9
+Description: Join a Linux client into an UCS domain (graphical user interface)
+ This package contains the Qt based graphical user interface of Univention
+ Domain Join Expanded. It runs unprivileged and elevates through pkexec.
+
+Package: univention-domain-join-expanded-tui
+Architecture: all
+Version: 1:0.0.1
+Priority: optional
+Section: admin
+Maintainer: Univention GmbH <packages@univention.de>
+Installed-Size: 10
+Depends: python3-univention-domain-join-expanded (>= 1:0.0.1), univention-domain-join-expanded-cli (>= 1:0.0.1), dialog, python3 (>= 3.9)
+Filename: pool/bookworm/univention-domain-join-expanded-tui_0.0.1_all.deb
+Size: 1660
+MD5sum: 298e3a8e6fe69fb8f9368ad58e064a6e
+SHA1: 9b29dc9b385f547bc4a5e2bbbd660c44e51cec45
+SHA256: 5788da4286746c06df70a5ee4f6443281c48dc04544a9fb051219e319485342c
+SHA512: 0c6ab2ee44b3034994159da347bce4e47d84ffc943cb8bbdad3cb2902390df995a5e43ae63defd1d188523ed047dbba56998f5339e3addf8a5ffeedd6e274cd3
+Description: Join a Linux client into an UCS domain (text user interface)
+ This package contains the dialog/whiptail based text user interface of
+ Univention Domain Join Expanded.
+
