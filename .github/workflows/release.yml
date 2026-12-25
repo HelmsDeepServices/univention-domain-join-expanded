@@ -160,12 +160,18 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -eu
-          remote="https://x-access-token:${TOKEN}@github.com/${REPO}.git"
-          if git ls-remote --exit-code --heads "$remote" gh-pages >/dev/null 2>&1; then
-            echo "gh-pages exists; cloning it to extend the repository."
-            git clone --branch gh-pages --depth 1 "$remote" public
+          export GIT_TERMINAL_PROMPT=0
+          # When the branch exists, extend it via a worktree of the
+          # already-authenticated `origin` that actions/checkout configured.
+          # Building a separate `https://x-access-token:...@` clone URL clashes
+          # with checkout's http.extraheader and makes git hang on the fetch.
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
+            echo "gh-pages exists; extending it via a worktree of origin."
+            git fetch --depth 1 origin gh-pages
+            git worktree add -B gh-pages public FETCH_HEAD
           else
             echo "gh-pages does not exist yet; initialising an orphan gh-pages tree."
+            remote="https://x-access-token:${TOKEN}@github.com/${REPO}.git"
             mkdir -p public
             git -C public init -q
             git -C public symbolic-ref HEAD refs/heads/gh-pages
