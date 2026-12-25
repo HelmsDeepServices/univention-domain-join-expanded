@@ -19,11 +19,12 @@ DISPLAY_MANAGER_FILE = '/etc/X11/default-display-manager'
 class ConflictChecker(object):
     def configuration_conflicts(self) -> bool:
         if not os.path.isfile(DISPLAY_MANAGER_FILE):
+            # No display manager (e.g. a server or container): there is nothing
+            # to configure and nothing that can conflict.
             userinfo_logger.info(
-                'No login manager configuration found; skipping login manager setup. '
-                'Use --skip-login-manager to silence this message.'
+                'No login manager configuration found; skipping login manager setup.'
             )
-            return True
+            return False
         login_manager = self.determin_used_login_manager()
         if login_manager in ('lightdm', 'gdm', 'sddm'):
             return False
@@ -35,6 +36,9 @@ class ConflictChecker(object):
             userinfo_logger.error('       Please use LightDM, SDDM or GDM for full compatibility with UCS.')
             userinfo_logger.error('       This error can be avoided by using the --skip-login-manager parameter.')
         return True
+
+    def has_display_manager(self) -> bool:
+        return os.path.isfile(DISPLAY_MANAGER_FILE)
 
     def determin_used_login_manager(self) -> str:
         with open(DISPLAY_MANAGER_FILE, 'r') as login_manager_file:
@@ -79,6 +83,8 @@ class LoginManagerConfigurator(ConflictChecker):
             copyfile(LIGHTDM_CONF, os.path.join(backup_dir, 'etc/lightdm/lightdm.conf.d/99-show-manual-userlogin.conf'))
 
     def enable_login_with_foreign_usernames(self, context: JoinContext) -> None:
+        if not self.has_display_manager():
+            return
         login_manager = self.determin_used_login_manager()
         if login_manager == 'lightdm':
             with context.files.feature('login_manager'):

@@ -231,8 +231,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         userinfo_logger.critical('%s', exc)
         return ERROR
     except Exception as exc:  # noqa: BLE001 - top level guard for the CLI
-        userinfo_logger.critical('An error occurred: %s. Please check %s for more information.', exc, args.logfile)
-        logging.getLogger('debugging').critical(exc, exc_info=True)
+        logfile = args.logfile or config.logfile or config_module.DEFAULT_LOG_PATH
+        message = str(exc) or exc.__class__.__name__
+        userinfo_logger.critical('The domain join failed: %s. Please check %s for more information.', message, logfile)
+        logging.getLogger('debugging').critical(message, exc_info=True)
         return ERROR
 
     if args.check:

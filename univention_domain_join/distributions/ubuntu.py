@@ -16,7 +16,7 @@ import subprocess
 from typing import List, Optional
 
 from univention_domain_join.context import JoinContext
-from univention_domain_join.dc import RequiresDcException
+from univention_domain_join.dc import DcError, RequiresDcException
 from univention_domain_join.distributions import AbstractJoiner
 from univention_domain_join.exit_codes import REQUIRES_DC
 from univention_domain_join.join_steps.ntp_configurator import NtpConfigurator
@@ -28,11 +28,11 @@ userinfo_logger = logging.getLogger('userinfo')
 SUDO_WRAPPER_PATH = '/usr/local/bin/sudo'
 
 
-class DomainJoinException(Exception):
+class DomainJoinException(DcError):
     pass
 
 
-class DcResolveException(Exception):
+class DcResolveException(DcError):
     pass
 
 
@@ -124,6 +124,12 @@ class DebianJoiner(AbstractJoiner):
             userinfo_logger.warning('%s', exc)
             context.note(str(exc))
             exit_code = REQUIRES_DC
+        except DcResolveException as exc:
+            userinfo_logger.critical('%s', exc)
+            raise
+        except DcError as exc:
+            userinfo_logger.critical('%s', exc)
+            raise
 
         # Steps that only touch the local machine and can always be applied.
         self._configure_pam(context)

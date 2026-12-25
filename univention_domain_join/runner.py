@@ -155,9 +155,17 @@ def apply_config(
             return ERROR, context
 
     with exclusive_lock():
-        joiner.check_if_join_is_possible_without_problems(context)
-        joiner.create_backup_of_config_files(context)
-        exit_code = joiner.join_domain(context)
+        try:
+            joiner.check_if_join_is_possible_without_problems(context)
+            joiner.create_backup_of_config_files(context)
+            exit_code = joiner.join_domain(context)
+        except RequiresDcException as exc:
+            userinfo_logger.error('%s', exc)
+            context.note(str(exc))
+            exit_code = REQUIRES_DC
+        except DcError as exc:
+            userinfo_logger.critical('%s', exc)
+            exit_code = ERROR
 
         if exit_code == OK:
             joiner.snapshot_state(context, 'check' if check_only else ('dry-run' if dry_run else 'ok'))
