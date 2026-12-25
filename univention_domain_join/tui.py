@@ -180,6 +180,18 @@ def prompt_target(dialog: Dialog, config: JoinConfig) -> Optional[JoinConfig]:
     return config
 
 
+def prompt_admin_username(dialog: Dialog, config: JoinConfig) -> Optional[JoinConfig]:
+    value = dialog.inputbox(
+        'Domain administrator username (default: Administrator):',
+        default=config.admin_username or 'Administrator',
+    )
+    if value is None:
+        return None
+    value = value.strip()
+    config.admin_username = value or 'Administrator'
+    return config
+
+
 def prompt_login_filter(dialog: Dialog, config: JoinConfig) -> Optional[JoinConfig]:
     value = dialog.inputbox(
         'Optional LDAP filter restricting which users may log in (leave empty for none):',
@@ -191,7 +203,12 @@ def prompt_login_filter(dialog: Dialog, config: JoinConfig) -> Optional[JoinConf
     return config
 
 
-def review(dialog: Dialog, config: JoinConfig) -> bool:
+def review(dialog: Dialog, config: JoinConfig) -> Optional[str]:
+    """Show the summary and let the user choose what to do.
+
+    Returns ``'apply'`` (write and apply), ``'write'`` (write only) or ``None``
+    when the user cancels.
+    """
     lines = [
         'Domain: %s' % (config.domain or '(none)'),
         'DC address: %s' % (config.dc_ip or '(none)'),
@@ -207,9 +224,17 @@ def review(dialog: Dialog, config: JoinConfig) -> bool:
         'UCS DNS: %s' % ('yes' if config.force_ucs_dns else 'no'),
         'Login filter: %s' % (config.login_filter or '(none)'),
         '',
-        'Write this configuration and apply it now?',
+        'What would you like to do?',
     ]
-    return dialog.yesno('\n'.join(lines), title='Review')
+    return dialog.menu(
+        '\n'.join(lines),
+        [
+            ('apply', 'Write the configuration and apply it now'),
+            ('write', 'Write the configuration only (do not apply)'),
+            ('cancel', 'Cancel without writing'),
+        ],
+        title='Review',
+    )
 
 
 def find_cli() -> str:
@@ -264,6 +289,10 @@ def main() -> int:
             resolved = get_master_ip_through_dns(config.domain)
             if resolved:
                 config.dc_ip = resolved
+        new_config = prompt_admin_username(dialog, config)
+        if new_config is None:
+            return 0
+        config = new_config
         new_config = edit_features(dialog, config)
         if new_config is None:
             return 0
@@ -279,12 +308,21 @@ def main() -> int:
             dialog.message('The configuration is invalid:\n\n%s' % (exc,), title='Invalid configuration')
             return 1
 
-        if not review(dialog, config):
+        action = review(dialog, config)
+        if action is None or action == 'cancel':
             return 0
 
         if write_config(config) != OK:
             dialog.message('Writing %s failed.' % (CONFIG_PATH,), title='Error')
             return 1
+
+        if action == 'write':
+            dialog.message(
+                'The configuration was written to %s and was not applied.\n'
+                'Run univention-domain-join-cli to apply it later.' % (CONFIG_PATH,),
+                title='Configuration written',
+            )
+            return 0
 
         password = dialog.inputbox(
             'Password for %s (leave empty if no domain controller changes are needed):' % (config.admin_username,),

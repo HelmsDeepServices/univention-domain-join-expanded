@@ -73,10 +73,6 @@ class MachineState:
                 setattr(state, key, value)
         return state
 
-    def has_cached_dc_data(self) -> bool:
-        required = ('domainname', 'ldap_base', 'ldap_server_name', 'kerberos_realm', 'ldap_master')
-        return all(self.ucr_variables.get(name) for name in required)
-
     def record_apply(self, config: Dict[str, Any], result: str) -> None:
         self.applied_config = dict(config)
         self.last_apply = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
@@ -141,17 +137,3 @@ def read_machine_secret(secret_path: str = MACHINE_SECRET_PATH) -> Optional[str]
     except OSError:
         return None
     return secret or None
-
-
-def dc_data_is_usable(state: MachineState, config: Any) -> bool:
-    """Whether cached DC data can drive a local-only run for *config*."""
-    if not state.has_cached_dc_data():
-        return False
-    if state.machine_secret_fingerprint != machine_secret_fingerprint():
-        return False
-    cached_domain = state.ucr_variables.get('domainname', '')
-    if config.domain and cached_domain and config.domain.lower() != cached_domain.lower():
-        return False
-    if config.dc_ip and state.ucr_variables.get('dc_ip') and config.dc_ip != state.ucr_variables.get('dc_ip'):
-        return False
-    return True

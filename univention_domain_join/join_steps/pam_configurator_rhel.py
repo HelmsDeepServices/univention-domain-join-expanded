@@ -55,18 +55,6 @@ class PamConfigurator(ConflictChecker):
         self.create_custom_authselect_profile(context)
         self.apply_custom_authselect_profile(context)
 
-    def revert_pam(self, context: JoinContext) -> None:
-        with context.files.feature('pam'):
-            context.files.remove_line(
-                GROUP_CONF, self.group_conf_line(), description='Remove groups from /etc/security/group.conf'
-            )
-            if context.read_only:
-                context.files.remove_file(AUTHSELECT_PROFILE)
-            else:
-                subprocess.call(['rm', '-rf', AUTHSELECT_PROFILE])
-        if not context.read_only:
-            subprocess.call(['authselect', 'select', 'sssd', '--force'], stderr=subprocess.STDOUT)
-
     def group_conf_line(self) -> str:
         return '*;*;*;Al0000-2400;audio,cdrom,dialout,floppy,plugdev,adm'
 

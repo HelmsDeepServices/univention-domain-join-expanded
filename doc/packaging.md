@@ -18,6 +18,11 @@ upstream `1.0-30`.
 > Scope: the release pipeline currently builds and publishes **Debian only**
 > (bookworm, trixie). RPM/RHEL and Ubuntu publishing will be added later.
 
+> Tested vs intended: the **CLI** and **TUI** packages are tested end to end on
+> Debian 12/13 (install, join, `--check`, reboot, in-place `apt upgrade`). The
+> **GUI** package and the **replacement of the official `univention-domain-join`
+> package** are built and intended to work but have not been exercised yet.
+
 ## Building locally
 
 ```sh
@@ -39,22 +44,27 @@ DIST=bookworm packaging/build-deb.sh lib   # -> out/bookworm/*.deb
   (debian:13) inside Docker, uploads `deb-<dist>` artifacts.
 - **publish** — on a `v*` tag (or a manual run with *publish* checked): downloads
   the artifacts, restores the existing `gh-pages` tree, regenerates the signed
-  indexes additively, and pushes to `gh-pages`.
+  indexes additively, and pushes to `gh-pages`. The publish job depends on
+  `lint` and `build`, so a failing test or build skips publishing.
 
 ### Versioning
 
 The version comes from the git tag: `v1.2.3` → `1:1.2.3`. Branch and pull-request
 builds get `1:0.0.0+ci.<run>`, a prerelease that sorts below the next real
 release, so they never shadow a tagged publish. `packaging/set-deb-version.sh`
-applies the version to every package changelog; it is idempotent, so re-running
-locally does not pile up entries.
+applies the version to every package changelog (and keeps `setup.cfg` in sync);
+it is idempotent, so re-running locally does not pile up entries.
 
 Tag a release to publish:
 
 ```sh
-git tag v1.0.1
-git push origin v1.0.1
+git tag v1.0.3
+git push origin v1.0.3
 ```
+
+Note: a tag must point at a commit that contains the current workflow. If you
+move a tag after fixing the pipeline, force-push it (`git push --force origin
+v1.0.3`) so the corrected workflow runs.
 
 ## Publishing details
 
@@ -68,11 +78,15 @@ dists/<codename>/Release.gpg          (when signed)
 dists/<codename>/main/binary-amd64/Packages(.gz)
 pool/<codename>/*.deb
 domain-join-expanded.asc              (public signing key)
+.nojekyll                             (stops GitHub Pages running Jekyll)
 ```
 
 The publisher is **additive**: it copies new `.deb`s into `pool/<codename>` and
 regenerates `Packages` from everything present, so older versions remain
-installable and clients upgrade in place.
+installable and clients upgrade in place. When the `gh-pages` branch already
+exists, the workflow fetches it through the already-authenticated `origin` and
+checks it out as a worktree (a token-embedded clone URL clashes with
+`actions/checkout`'s auth header and hangs).
 
 ### Signing
 
@@ -118,3 +132,29 @@ sudo apt update
 apt-cache policy univention-domain-join-expanded-cli      # shows the repo version
 sudo apt install --reinstall univention-domain-join-expanded-cli
 ```
+
+If `apt update` does not show the new version, the GitHub Pages CDN may still be
+serving a cached index; `sudo rm -rf /var/lib/apt/lists/* && sudo apt update`
+forces a refetch. GitHub Pages also takes about a minute to redeploy after a push.
+
+## Not yet implemented
+
+These are known gaps, tracked for later work; nothing here is claimed to work yet:
+
+- **RPM/RHEL and Fedora packaging** — `packaging/rpm/univention-domain-join-expanded.spec`
+  exists but has never been built or published; there is no dnf repository.
+- **Ubuntu packages** — Ubuntu is not in the build/publish matrix yet (only
+  Debian codenames are). The per-distro dependency names in the `.deb` control
+  files (e.g. `ntpsec-ntpdate`, `heimdal-clients`) are Debian-specific.
+- **GUI validation** — the Qt GUI is packaged and intended to run unprivileged
+  through `pkexec`, but has not been launched/tested.
+- **Official-package replacement** — installing these packages over the upstream
+  `univention-domain-join` is untested; the `Provides`/`Conflicts`/`Replaces` +
+  epoch metadata is in place but unproven in a live upgrade.
+- **Keyring distribution** — there is no signed keyring package; clients fetch
+  the `.asc` and add it by hand (see above).
+- **Repository retention/GC** — old `.deb`s are never pruned; the `pool/` grows
+  unbounded and every publish rewrites `Packages` over the full history.
+- **Signature verification of the import** — `curl | tee` fetches the key over
+  HTTPS only; there is no out-of-band fingerprint check.
+

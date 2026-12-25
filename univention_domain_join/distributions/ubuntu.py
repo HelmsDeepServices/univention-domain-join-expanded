@@ -271,9 +271,9 @@ class DebianJoiner(AbstractJoiner):
         if was('configure_ntp') and not context.configure_ntp:
             NtpConfigurator().revert_time_sync(context)
 
-        previous_filter = applied.get('login_filter', '')
-        if previous_filter and not context.login_filter:
-            userinfo_logger.info('Removing the previous login filter from sssd.conf')
+        # A changed or removed login_filter needs no explicit revert step: the
+        # sssd.conf file is fully rewritten from the configuration on every run,
+        # so an empty filter simply drops the ldap_access_filter line.
 
     # -- state -------------------------------------------------------------
 

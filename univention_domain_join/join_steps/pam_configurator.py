@@ -76,21 +76,6 @@ class PamConfigurator(ConflictChecker):
         if not context.read_only:
             self.update_pam()
 
-    def revert_pam(self, context: JoinContext) -> None:
-        with context.files.feature('pam'):
-            context.files.remove_file(MKHOMEDIR_CONF)
-            context.files.remove_file(LOCAL_GROUPS_CONF)
-            context.files.remove_line(
-                GROUP_CONF, self.group_conf_line(), description='Remove groups from /etc/security/group.conf'
-            )
-            context.files.rewrite(
-                SUDO_PAM,
-                self._sudo_pam_without_sss,
-                description='Remove SSSD from sudo PAM',
-            )
-        if not context.read_only:
-            self.update_pam()
-
     def mkhomedir_config(self) -> str:
         return (
             'Name: activate mkhomedir\n'
@@ -140,11 +125,6 @@ class PamConfigurator(ConflictChecker):
         deduped.insert(insert_index, sssd_lines)
         return ''.join(deduped)
 
-    def _sudo_pam_without_sss(self, content: str) -> str:
-        kept = [line for line in content.splitlines(keepends=True) if 'pam_sss.so' not in line]
-        return ''.join(kept)
-
-    @execute_as_root
     def update_pam(self) -> None:
         userinfo_logger.info('Updating PAM')
         env = os.environ.copy()

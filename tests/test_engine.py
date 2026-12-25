@@ -203,19 +203,3 @@ def test_state_round_trip(tmp_path):
     assert loaded.machine_dn == original.machine_dn
     assert loaded.is_samba_dc is True
     assert loaded.joined is True
-
-
-def test_dc_data_requires_matching_secret(monkeypatch):
-    machine_state = state_module.MachineState(
-        ucr_variables={
-            'domainname': 'example.com',
-            'ldap_base': 'dc=example,dc=com',
-            'ldap_server_name': 'dc1.example.com',
-            'ldap_master': 'master.example.com',
-            'kerberos_realm': 'EXAMPLE.COM',
-        },
-        machine_secret_fingerprint='stale',
-    )
-    monkeypatch.setattr(state_module, 'machine_secret_fingerprint', lambda *a, **k: 'fresh')
-    config = JoinConfig(domain='example.com')
-    assert state_module.dc_data_is_usable(machine_state, config) is False

@@ -80,8 +80,10 @@ but can be skipped by setting `configure_login_manager = false` (or passing
 
 # Limitations:
 
-- The GUI has been reworked to run unprivileged and call the CLI through `pkexec`, but has not been tested on every desktop environment. The TUI (`univention-domain-join-tui`, using `dialog`) is the recommended interactive front end on servers.
+- The CLI and TUI (`univention-domain-join-cli` and `univention-domain-join-tui`) are tested end to end on Debian 12 and 13 (install, join, `--check`, reboot, in-place `apt upgrade`).
+- The GUI has been reworked to run unprivileged and call the CLI through `pkexec`. It is packaged and **intended** to work, but has **not** been tested (not on any desktop environment). The TUI (`univention-domain-join-tui`, using `dialog`) is the recommended interactive front end on servers.
 - Packages and a self-hosted apt repository are built from this repository by GitHub Actions and published to GitHub Pages; see [doc/packaging.md](doc/packaging.md). The release pipeline currently covers **Debian only** (bookworm, trixie); RPM/RHEL and Ubuntu packages are planned. A Python venv install is still supported, see below.
+- Installing these packages is **intended** to replace the official `univention-domain-join` packages (via `Provides`/`Conflicts`/`Replaces` and a higher epoch), but replacement-over-official has **not** been tested in a live upgrade.
 - Support for Desktop Environments outside of the versions supported in the original/official Univention Domain Join application is not yet implemented. This includes newer Unity/GNOME versions in OS versions newer than Ubuntu 24.04. If using a DE that uses SDDM (such as KDE) you probably do not need to change its config, since the SSSD and PAM steps may be enough. Set `configure_login_manager = false` in these cases.
 - If using `--config-sudo` on Ubuntu 26.04: the Rust-based `sudo-rs` does not support sudoers lookup via SSSD like the traditional `sudo.ws`. Domain users therefore have to use `sudo.ws`, or you enable the optional wrapper (`install_sudo_wrapper = true`, or `--install-sudo-wrapper`). The wrapper uses `sudo.ws` for domain users and keeps `sudo-rs` for local users. Once `sudo-rs` gains this feature, the wrapper can be removed by setting the option back to `false`. Please see Ubuntu bug #2130433.
 
