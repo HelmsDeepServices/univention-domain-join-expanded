@@ -1,75 +1,120 @@
 # Packaging and repository
 
-The project builds four independent source packages from one repository. Each
-has its own version and tag, so the wrappers can release without touching the
-engine:
+The project builds four independent Debian source packages from one repository.
+Each has its own changelog; the release pipeline stamps them with a single
+version so an in-place `apt upgrade` always sees a newer package.
 
-| Package | Tag prefix | Contents |
-| --- | --- | --- |
-| `python3-univention-domain-join-expanded` | `lib-v` | engine, config/state schema, CLI module |
-| `univention-domain-join-expanded-cli` | `cli-v` | `univention-domain-join-cli` launcher |
-| `univention-domain-join-expanded-tui` | `tui-v` | `univention-domain-join-tui` (dialog) |
-| `univention-domain-join-expanded-gui` | `gui-v` | `univention-domain-join` (Qt + pkexec) |
+| Package | Contents |
+| --- | --- |
+| `python3-univention-domain-join-expanded` | engine, config/state schema, CLI module |
+| `univention-domain-join-expanded-cli` | `univention-domain-join-cli` launcher |
+| `univention-domain-join-expanded-tui` | `univention-domain-join-tui` (dialog) |
+| `univention-domain-join-expanded-gui` | `univention-domain-join` (Qt + pkexec) |
 
-All four replace the official `univention-domain-join` packages. They declare
-`Provides`/`Conflicts`/`Replaces` (deb) and `Provides`/`Obsoletes`/`Conflicts`
-(RPM), and use epoch `1` so they always compare newer than upstream `1.0-30`.
+All four replace the official `univention-domain-join` packages: they declare
+`Provides`/`Conflicts`/`Replaces` and use epoch `1` so they compare newer than
+upstream `1.0-30`.
 
-## Building
+> Scope: the release pipeline currently builds and publishes **Debian only**
+> (bookworm, trixie). RPM/RHEL and Ubuntu publishing will be added later.
+
+## Building locally
 
 ```sh
 packaging/build-deb.sh lib      # also: cli, tui, gui
-packaging/build-rpm.sh          # all RPM subpackages
 ```
 
-Artifacts land in `out/`. The CI pipeline builds the pilot matrix (Debian 12,
-Debian 13, Ubuntu 24.04, Rocky Linux 9); extend the matrices in
-`.gitlab-ci.yml` after the repository and upgrade path are proven.
+Artifacts land in `out/`. To build for a specific suite layout (as CI does):
 
-## Publishing
-
-`packaging/publish-repo.sh` assembles a static repository tree and signs it:
-
-```
-dists/bookworm/  dists/trixie/  dists/noble/     apt metadata
-pool/main/                                       .deb files
-rpm/el9/                                         repodata + signed repomd.xml
-domain-join-expanded.asc                         public signing key
+```sh
+DIST=bookworm packaging/build-deb.sh lib   # -> out/bookworm/*.deb
 ```
 
-Publish the tree to GitHub Pages (or Cloudflare Pages). Required CI variables:
-`GPG_KEY_ID` and, optionally, `GPG_PRIVATE_KEY`. A separate deploy token pushes
-the tree to the Pages repository.
+## Release pipeline (GitHub Actions)
+
+`.github/workflows/release.yml`:
+
+- **lint** — flake8, isort, mypy, pytest on every push and pull request.
+- **build** — builds all four packages for `bookworm` (debian:12) and `trixie`
+  (debian:13) inside Docker, uploads `deb-<dist>` artifacts.
+- **publish** — on a `v*` tag (or a manual run with *publish* checked): downloads
+  the artifacts, restores the existing `gh-pages` tree, regenerates the signed
+  indexes additively, and pushes to `gh-pages`.
+
+### Versioning
+
+The version comes from the git tag: `v1.2.3` → `1:1.2.3`. Branch and pull-request
+builds get `1:0.0.0+ci.<run>`, a prerelease that sorts below the next real
+release, so they never shadow a tagged publish. `packaging/set-deb-version.sh`
+applies the version to every package changelog; it is idempotent, so re-running
+locally does not pile up entries.
+
+Tag a release to publish:
+
+```sh
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+## Publishing details
+
+`packaging/publish-apt-repo.sh` builds the repository tree under `public/`
+(checked out from `gh-pages` in CI):
+
+```
+dists/<codename>/Release
+dists/<codename>/InRelease            (when signed)
+dists/<codename>/Release.gpg          (when signed)
+dists/<codename>/main/binary-amd64/Packages(.gz)
+pool/<codename>/*.deb
+domain-join-expanded.asc              (public signing key)
+```
+
+The publisher is **additive**: it copies new `.deb`s into `pool/<codename>` and
+regenerates `Packages` from everything present, so older versions remain
+installable and clients upgrade in place.
+
+### Signing
+
+The pipeline signs `Release`/`InRelease` with the key in the `GPG_KEY_ID` secret.
+Configure these repository secrets:
+
+| Secret | Purpose |
+| --- | --- |
+| `GPG_KEY_ID` | id of the signing key (required to sign; unsigned otherwise) |
+| `GPG_PRIVATE_KEY` | armored private key, imported before signing |
+| `GPG_PASSPHRASE` | passphrase for the key, if any |
+
+The public key is exported to `domain-join-expanded.asc` next to the repository.
+To rotate the key, generate a new one, update the secrets, and re-publish; clients
+that pin the old key keep working until they update their keyring.
 
 ## Client setup
 
-apt:
+GitHub Pages serves the repository from the project subpath, e.g.
+`https://<owner>.github.io/univention-domain-join-expanded/`.
+
+apt (signed):
 
 ```sh
-curl -fsSL https://<host>/domain-join-expanded.asc \
+base=https://<owner>.github.io/univention-domain-join-expanded
+sudo install -d /usr/share/keyrings
+curl -fsSL "$base/domain-join-expanded.asc" \
   | sudo tee /usr/share/keyrings/domain-join-expanded.asc >/dev/null
-echo "deb [signed-by=/usr/share/keyrings/domain-join-expanded.asc] https://<host> noble main" \
+echo "deb [signed-by=/usr/share/keyrings/domain-join-expanded.asc] $base bookworm main" \
   | sudo tee /etc/apt/sources.list.d/domain-join-expanded.list
 sudo apt update
 sudo apt install univention-domain-join-expanded-cli
 ```
 
-dnf:
+Replace `bookworm` with `trixie` on Debian 13. For an unsigned repository (no
+`GPG_KEY_ID` configured) use `[trusted=yes]` instead of `signed-by=...` for local
+testing only.
 
-```ini
-# /etc/yum.repos.d/domain-join-expanded.repo
-[domain-join-expanded]
-name=Univention Domain Join Expanded
-baseurl=https://<host>/rpm/el9
-enabled=1
-repo_gpgcheck=1
-gpgcheck=1
-gpgkey=https://<host>/domain-join-expanded.asc
+## Verifying a publish
+
+```sh
+sudo apt update
+apt-cache policy univention-domain-join-expanded-cli      # shows the repo version
+sudo apt install --reinstall univention-domain-join-expanded-cli
 ```
-
-## Versioning
-
-`debian/changelog` and the RPM `%changelog` of each source package are the
-source of truth. Tag a release with the matching prefix, e.g. `cli-v1.2.0`.
-The engine version is reported in the config file's `[meta] generator_version`
-and in the state file.

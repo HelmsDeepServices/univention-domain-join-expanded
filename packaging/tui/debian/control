@@ -11,8 +11,8 @@ Rules-Requires-Root: no
 Package: univention-domain-join-expanded-tui
 Architecture: all
 Depends:
- python3-univention-domain-join-expanded (>= 1:1.0.0),
- univention-domain-join-expanded-cli (>= 1:1.0.0),
+ python3-univention-domain-join-expanded (>= ${source:Version}),
+ univention-domain-join-expanded-cli (>= ${source:Version}),
  dialog,
  python3 (>= 3.9),
  ${misc:Depends},

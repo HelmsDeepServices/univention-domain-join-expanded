@@ -1,0 +1,196 @@
+# SPDX-FileCopyrightText: 2017-2025 Univention GmbH
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Test, build and publish the Debian packages to a static, signed apt
+# repository served from the gh-pages branch (GitHub Pages).
+#
+# Flow:
+#   * push / pull_request  -> lint + tests + build the .deb set for bookworm/trixie
+#   * tag 'v*'             -> additionally publish the repository to gh-pages
+#   * workflow_dispatch    -> manual run; tick "publish" to also publish
+#
+# Client setup and the signing-key lifecycle are documented in doc/packaging.md.
+
+name: release
+
+on:
+  push:
+    branches: [main, packaging]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish the built packages to GitHub Pages'
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------------------
+  lint:
+    name: lint and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install test dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -e '.[dev]'
+      - name: Lint
+        run: |
+          flake8 univention_domain_join scripts tests
+          isort --check-only univention_domain_join scripts tests
+          mypy univention_domain_join
+      - name: Unit tests
+        run: pytest -q
+
+  # ---------------------------------------------------------------------------
+  build:
+    name: build ${{ matrix.dist }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - dist: bookworm
+            image: debian:12
+          - dist: trixie
+            image: debian:13
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Determine package version
+        id: version
+        run: |
+          set -eu
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            # v1.2.3 -> 1.2.3
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            # Branch/PR builds get a prerelease version that sorts below the next
+            # real release, so they never shadow a tagged publish.
+            echo "version=0.0.0+ci.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Stamp package versions
+        run: sh packaging/set-deb-version.sh "${{ steps.version.outputs.version }}"
+
+      - name: Build packages in ${{ matrix.image }}
+        env:
+          DIST: ${{ matrix.dist }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          docker run --rm \
+            -e DIST="$DIST" \
+            -e DEBIAN_FRONTEND=noninteractive \
+            -v "$GITHUB_WORKSPACE":/src \
+            -w /src \
+            "$IMAGE" \
+            bash -euxo pipefail -c '
+              apt-get update
+              apt-get install -y --no-install-recommends \
+                build-essential debhelper dh-python python3-all python3-setuptools
+              for pkg in lib cli tui gui; do
+                sh packaging/build-deb.sh "$pkg"
+              done
+            '
+
+      - name: Show built packages
+        run: ls -l "out/${{ matrix.dist }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb-${{ matrix.dist }}
+          path: out/${{ matrix.dist }}/*.deb
+          if-no-files-found: error
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  publish:
+    name: publish apt repository
+    needs: [lint, build]
+    runs-on: ubuntu-latest
+    # Tags always publish; manual runs only when the publish input is set.
+    if: >-
+      startsWith(github.ref, 'refs/tags/') ||
+      (github.event_name == 'workflow_dispatch' && inputs.publish)
+    permissions:
+      contents: write
+    concurrency:
+      group: apt-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download built packages
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Normalise artifact layout
+        run: |
+          set -eu
+          shopt -s nullglob
+          found=0
+          for dir in artifacts/deb-*; do
+            dist="${dir#artifacts/deb-}"
+            rm -rf "artifacts/$dist"
+            mv "$dir" "artifacts/$dist"
+            found=1
+          done
+          [ "$found" = 1 ] || { echo "no deb artifacts found" >&2; exit 1; }
+          find artifacts -maxdepth 2 -name '*.deb' -print
+
+      - name: Install publishing tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gnupg apt-utils git
+
+      - name: Restore existing gh-pages tree
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          remote="https://x-access-token:${TOKEN}@github.com/${REPO}.git"
+          if git ls-remote --exit-code --heads "$remote" gh-pages >/dev/null 2>&1; then
+            git clone --branch gh-pages --depth 1 "$remote" public
+          else
+            mkdir -p public
+            git -C public init -q
+            git -C public checkout -q -b gh-pages
+            git -C public remote add origin "$remote"
+          fi
+
+      - name: Publish (additive, signed)
+        env:
+          GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          OUT_DIR: ${{ github.workspace }}/artifacts
+          REPO_DIR: ${{ github.workspace }}/public
+          DISTS: bookworm trixie
+        run: |
+          sh packaging/publish-apt-repo.sh
+
+      - name: Commit and push gh-pages
+        run: |
+          set -eu
+          cd public
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No repository changes to publish."
+            exit 0
+          fi
+          git commit -m "publish ${GITHUB_REF_NAME} (${GITHUB_SHA:0:12})"
+          git push origin gh-pages

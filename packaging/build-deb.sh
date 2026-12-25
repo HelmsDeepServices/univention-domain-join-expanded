@@ -9,7 +9,14 @@ set -eu
 PACKAGE="${1:?usage: build-deb.sh lib|cli|tui|gui}"
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 SOURCE_DIR="$ROOT/packaging/$PACKAGE"
-OUT_DIR="${OUT_DIR:-$ROOT/out}"
+# When DIST is set (e.g. bookworm, trixie) artifacts go to out/<DIST>/ so the
+# repository publisher can find them per suite. Otherwise they go to out/.
+OUT_ROOT="${OUT_DIR:-$ROOT/out}"
+if [ -n "${DIST:-}" ]; then
+    OUT_DIR="$OUT_ROOT/$DIST"
+else
+    OUT_DIR="$OUT_ROOT"
+fi
 
 case "$PACKAGE" in
     lib)
