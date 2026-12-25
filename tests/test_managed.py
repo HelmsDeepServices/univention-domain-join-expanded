@@ -152,3 +152,54 @@ def test_content_change_is_drift_even_with_matching_mode(tmp_path):
     assert files.write_file(path, 'new\n', mode=0o600) is True
     assert open(path).read() == 'new\n'
     assert oct(os.stat(path).st_mode & 0o777) == '0o600'
+
+
+def test_legacy_bare_lines_are_folded_into_block(tmp_path):
+    """Old script appended raw directives without markers; adopt must not duplicate them."""
+    path = str(tmp_path / 'sshd_config')
+    with open(path, 'w') as handle:
+        handle.write(
+            'Subsystem sftp /usr/libexec/openssh/sftp-server\n\n'
+            'AuthorizedKeysCommand /usr/local/bin/ldap-keys.sh\n'
+            'AuthorizedKeysCommandUser root\n'
+        )
+    lines = ['AuthorizedKeysCommand /usr/local/bin/ldap-keys.sh', 'AuthorizedKeysCommandUser root']
+
+    files = managed.ManagedFiles()
+    with files.feature('ssh'):
+        assert files.write_block(path, 'ssh', lines) is True
+
+    content = open(path).read()
+    assert content.count('AuthorizedKeysCommand ') == 1
+    assert '# BEGIN UCS domain join (ssh)' in content
+
+
+def test_legacy_migration_is_idempotent(tmp_path):
+    path = str(tmp_path / 'sshd_config')
+    with open(path, 'w') as handle:
+        handle.write('AuthorizedKeysCommand /usr/local/bin/ldap-keys.sh\n')
+    lines = ['AuthorizedKeysCommand /usr/local/bin/ldap-keys.sh']
+
+    first = managed.ManagedFiles()
+    with first.feature('ssh'):
+        assert first.write_block(path, 'ssh', lines) is True
+    second = managed.ManagedFiles()
+    with second.feature('ssh'):
+        assert second.write_block(path, 'ssh', lines) is False
+    assert second.changed is False
+
+
+def test_stale_bare_line_outside_existing_block_is_removed(tmp_path):
+    path = str(tmp_path / 'sshd_config')
+    with open(path, 'w') as handle:
+        handle.write(
+            'AuthorizedKeysCommand /usr/local/bin/ldap-keys.sh\n'
+            '# BEGIN UCS domain join (ssh)\n'
+            'AuthorizedKeysCommand /usr/local/bin/ldap-keys.sh\n'
+            '# END UCS domain join (ssh)\n'
+        )
+    files = managed.ManagedFiles()
+    with files.feature('ssh'):
+        files.write_block(path, 'ssh', ['AuthorizedKeysCommand /usr/local/bin/ldap-keys.sh'])
+    content = open(path).read()
+    assert content.count('AuthorizedKeysCommand ') == 1

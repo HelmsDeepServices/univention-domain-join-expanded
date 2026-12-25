@@ -81,6 +81,46 @@ def block_matches(path: str, key: str, lines: List[str]) -> bool:
     return match.group(0).rstrip('\n') == block_text(key, lines).rstrip('\n')
 
 
+def _strip_bare_lines(content: str, lines: List[str]) -> str:
+    """Remove lines outside any marker block that exactly match *lines*.
+
+    Older versions of this tool appended raw directives (e.g.
+    ``AuthorizedKeysCommand ...``) without BEGIN/END markers. When a marker
+    block is added on top, those bare lines must be removed or sshd/nsswitch
+    would end up with duplicate directives.
+    """
+    wanted = {line for line in lines}
+    kept = []
+    for line in content.splitlines(keepends=True):
+        if line.rstrip('\n') in wanted:
+            continue
+        kept.append(line)
+    return ''.join(kept)
+
+
+def apply_block(content: str, key: str, lines: List[str]) -> str:
+    """Return *content* with the marker block *key* set to *lines*.
+
+    If a block already exists it is replaced in place; any bare (legacy,
+    marker-less) copies of the same lines outside the block are removed.
+    Otherwise bare copies are removed first and the block is appended. The
+    result is stable: applying it twice is a no-op.
+    """
+    block = block_text(key, lines)
+    pattern = block_pattern(key)
+    match = pattern.search(content)
+    if match:
+        before = _strip_bare_lines(content[:match.start()], lines)
+        after = _strip_bare_lines(content[match.end():], lines)
+        return before + block + after
+    content = _strip_bare_lines(content, lines)
+    if content and not content.endswith('\n'):
+        content += '\n'
+    if content:
+        content += '\n'
+    return content + block
+
+
 def backup_relative_path(path: str) -> str:
     return path.lstrip('/')
 
@@ -136,26 +176,21 @@ class ManagedFiles:
         userinfo_logger.info('%s%s', '[dry-run] ' if self.dry_run else '', description)
 
     def write_block(self, path: str, key: str, lines: List[str]) -> bool:
-        """Create or update the marker block *key* in *path*."""
-        if block_matches(path, key, lines):
-            self._record_entry('block', path, key)
+        """Create or update the marker block *key* in *path*.
+
+        Drift is decided by comparing the *resulting* file, so a legacy bare
+        copy of the same lines counts as drift once (it gets folded into the
+        block) and is then stable.
+        """
+        content = read(path)
+        new_content = apply_block(content, key, lines)
+        self._record_entry('block', path, key)
+        if new_content == content:
             return False
         self._record(path, 'Update %s block in %s' % (key, path))
-        self._record_entry('block', path, key)
         if self.read_only:
             return True
-        content = read(path)
-        block = block_text(key, lines)
-        pattern = block_pattern(key)
-        if pattern.search(content):
-            content = pattern.sub(block, content)
-        else:
-            if content and not content.endswith('\n'):
-                content += '\n'
-            if content:
-                content += '\n'
-            content += block
-        _atomic_write(path, content)
+        _atomic_write(path, new_content)
         return True
 
     def remove_block(self, path: str, key: str) -> bool:

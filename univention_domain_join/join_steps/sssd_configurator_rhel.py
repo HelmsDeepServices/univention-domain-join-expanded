@@ -106,7 +106,6 @@ class SssdConfigurator(ConflictChecker):
 
     @execute_as_root
     def write_sssd_conf(self, context: JoinContext) -> None:
-        userinfo_logger.info('Writing %s', SSSD_CONF)
         with context.files.feature('sssd'):
             context.files.write_file(
                 SSSD_CONF,

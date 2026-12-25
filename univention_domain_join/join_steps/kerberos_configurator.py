@@ -63,7 +63,6 @@ class KerberosConfigurator(ConflictChecker):
         )
 
     def write_config_file(self, context: JoinContext) -> None:
-        userinfo_logger.info('Writing %s', KRB5_CONF)
         with context.files.feature('kerberos'):
             context.files.write_file(
                 KRB5_CONF,

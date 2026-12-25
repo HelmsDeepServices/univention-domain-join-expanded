@@ -74,7 +74,6 @@ class LdapConfigurator(ConflictChecker):
 
     @execute_as_root
     def create_ldap_conf_file(self, context: JoinContext) -> None:
-        userinfo_logger.info('Writing %s', self.LDAP_CONF)
         content = (
             'TLS_CACERT /etc/univention/ssl/ucsCA/CAcert.pem\n'
             'URI ldap://%s:7389\n'
@@ -85,7 +84,6 @@ class LdapConfigurator(ConflictChecker):
 
     @execute_as_root
     def create_machine_secret_file(self, context: JoinContext, password: str) -> None:
-        userinfo_logger.info('Writing /etc/machine.secret')
         with context.files.feature('ldap'):
             context.files.write_file('/etc/machine.secret', password, mode=stat.S_IREAD, backup='/etc/machine.secret')
 

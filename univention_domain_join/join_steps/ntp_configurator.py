@@ -262,7 +262,6 @@ class ChronyConfigurator(BaseNtpConfigurator):
         server_line = 'server %s iburst prefer' % (dc_ip,)
         dropin = self._find_dropin()
         if dropin:
-            userinfo_logger.info('Writing chrony source drop-in %s', dropin)
             with context.files.feature('ntp'):
                 context.files.write_file(
                     dropin,
@@ -273,7 +272,6 @@ class ChronyConfigurator(BaseNtpConfigurator):
                 )
             return
         path = self.config_path()
-        userinfo_logger.info('Writing chrony configuration in %s', path)
         with context.files.feature('ntp'):
             context.files.write_block(path, BLOCK_KEY, [server_line])
 
@@ -326,7 +324,6 @@ class NtpdConfigurator(BaseNtpConfigurator):
 
     def write_config(self, context: JoinContext, dc_ip: str) -> None:
         path = self.config_path()
-        userinfo_logger.info('Writing %s configuration in %s', self.name, path)
         with context.files.feature('ntp'):
             context.files.write_block(path, BLOCK_KEY, ['server %s iburst prefer' % (dc_ip,)])
 
@@ -418,7 +415,6 @@ class TimesyncdConfigurator(BaseNtpConfigurator):
         lines = ['[Time]', 'NTP=%s' % (' '.join(servers),)]
         if fallback_servers:
             lines.append('FallbackNTP=%s' % (' '.join(fallback_servers),))
-        userinfo_logger.info('Writing systemd-timesyncd drop-in %s', self.dropin)
         with context.files.feature('ntp'):
             context.files.write_file(self.dropin, '\n'.join(lines) + '\n', backup=self.dropin)
 
@@ -536,5 +532,7 @@ class NtpConfigurator(object):
         configurator = self._get()
         if configurator is None:
             return
-        userinfo_logger.info('Removing UCS NTP configuration from %s', configurator.name)
+        before = context.files.changed
         configurator.remove_config(context)
+        if context.files.changed and not before:
+            userinfo_logger.info('Removed UCS NTP configuration from %s', configurator.name)
