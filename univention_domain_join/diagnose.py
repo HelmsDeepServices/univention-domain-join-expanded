@@ -120,6 +120,26 @@ def diagnose(config: JoinConfig, state: MachineState, user: Optional[str] = None
     uri_host = _ldap_uri_host(conf.get('ldap_uri', '')) or state.ucr_variables.get('ldap_server_name', '')
     result.add('LDAP search base', bool(base), base or '(missing)')
 
+    # The sssd.conf uses the DC's *hostname* (ldap_uri, krb5_server). If the
+    # machine's DNS cannot resolve that name, SSSD goes offline at boot and
+    # 'id <user>' fails even though every file and credential is correct. Check
+    # it explicitly: this is the most common "works after a while / after reboot
+    # fails" cause.
+    if uri_host:
+        import socket
+        try:
+            addresses = sorted({str(info[4][0]) for info in socket.getaddrinfo(uri_host, 7389)})
+            resolved = bool(addresses)
+        except (socket.gaierror, UnicodeError, OSError) as exc:
+            addresses = []
+            resolved = False
+            detail = str(exc)
+        result.add(
+            'DC hostname resolves via local DNS (%s)' % (uri_host,),
+            resolved,
+            ', '.join(addresses) if resolved else (detail if not resolved else ''),
+        )
+
     # 2/3. Bind as the machine DN and read our own object.
     code, out = _ldapsearch(bind_dn, secret, uri_host, base, '(objectClass=*)', 'dn')
     result.add(

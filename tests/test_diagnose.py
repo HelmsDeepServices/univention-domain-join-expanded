@@ -37,6 +37,8 @@ def test_diagnose_ok_when_bind_succeeds(monkeypatch):
         'ldap_uri': 'ldap://dc.x.com:7389',
     })
     monkeypatch.setattr(diagnose, '_ldapsearch', lambda *a, **k: (0, 'dn: cn=host'))
+    import socket
+    monkeypatch.setattr(socket, 'getaddrinfo', lambda *a, **k: [(2, 1, 6, '', ('10.0.0.1', 7389))])
     result = diagnose.diagnose(JoinConfig(domain='x.com'), MachineState())
     assert result.ok is True
 
@@ -101,3 +103,22 @@ def test_tui_prompt_target_domain_change_clears_ip():
     out = tui.prompt_target(D('new.example.com'), config)
     assert out.domain == 'new.example.com'
     assert out.dc_ip == ''
+
+
+def test_diagnose_flags_unresolvable_dc_hostname(monkeypatch):
+    monkeypatch.setattr(diagnose.state_module, 'read_machine_secret', lambda *a, **k: 'S')
+    monkeypatch.setattr(diagnose, '_sssd_conf_values', lambda *a, **k: {
+        'ldap_default_bind_dn': 'cn=host,cn=computers,dc=x,dc=com',
+        'ldap_default_authtok': 'S',
+        'ldap_search_base': 'dc=x,dc=com',
+        'ldap_uri': 'ldap://dc.x.com:7389',
+    })
+    import socket
+
+    def boom(*a, **k):
+        raise socket.gaierror('Could not contact DNS servers')
+    monkeypatch.setattr(socket, 'getaddrinfo', boom)
+    monkeypatch.setattr(diagnose, '_ldapsearch', lambda *a, **k: (0, 'dn: cn=host'))
+    result = diagnose.diagnose(JoinConfig(domain='x.com'), MachineState())
+    names = {name: ok for name, ok, _ in result.checks}
+    assert names.get('DC hostname resolves via local DNS (dc.x.com)') is False
