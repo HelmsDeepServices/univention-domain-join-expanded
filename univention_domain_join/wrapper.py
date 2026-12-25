@@ -39,7 +39,7 @@ def parse_show_config_output(text: str) -> JoinConfig:
 
 def read_config_via(
     escalate: Sequence[str],
-    timeout: int = 30,
+    timeout: int = 60,
 ) -> Optional[JoinConfig]:
     """Run ``<escalate> cli --show-config`` and parse the result.
 
@@ -51,7 +51,7 @@ def read_config_via(
         process = subprocess.run(
             command,
             stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
             timeout=timeout,
         )
     except (OSError, subprocess.TimeoutExpired):
@@ -64,8 +64,16 @@ def read_config_via(
         return None
 
 
-def read_config_with_sudo() -> Optional[JoinConfig]:
-    return read_config_via(['sudo', '-n'])
+def read_config_with_sudo(interactive: bool = True) -> Optional[JoinConfig]:
+    """Read the config through sudo.
+
+    The TUI is interactive, so by default sudo may prompt for a password (a
+    cached ``sudo -n`` credential is often not present, and non-interactive sudo
+    would silently fail and leave the form blank). Pass ``interactive=False``
+    for a non-blocking best-effort read.
+    """
+    escalate = ['sudo'] if interactive else ['sudo', '-n']
+    return read_config_via(escalate)
 
 
 def read_config_with_pkexec() -> Optional[JoinConfig]:

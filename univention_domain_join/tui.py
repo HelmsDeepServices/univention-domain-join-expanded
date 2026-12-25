@@ -126,13 +126,21 @@ class Dialog:
         return shlex.split(output)
 
 
-def load_config() -> JoinConfig:
+def load_config(dialog: 'Dialog') -> JoinConfig:
     """Read the existing config through the CLI (it is root-owned, 0600).
 
-    Falls back to a blank configuration when there is nothing to read or the
-    user cancels the ``sudo`` prompt.
+    The TUI is interactive, so sudo may prompt for a password to read the file.
+    If a config file exists but cannot be read, say so instead of silently
+    starting from a blank form.
     """
-    config = wrapper.read_config_with_sudo()
+    config = wrapper.read_config_with_sudo(interactive=True)
+    if config is None and wrapper.config_exists():
+        dialog.message(
+            'A configuration file exists at %s but could not be read (sudo was '
+            'cancelled or failed). The form starts blank; values you enter will '
+            'overwrite it when you save.' % (CONFIG_PATH,),
+            title='Could not read configuration',
+        )
     return config or JoinConfig()
 
 
@@ -278,7 +286,7 @@ def main() -> int:
         print(str(exc), file=sys.stderr)
         return 1
 
-    config: JoinConfig = load_config()
+    config: JoinConfig = load_config(dialog)
 
     try:
         new_config = prompt_target(dialog, config)
