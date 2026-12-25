@@ -137,6 +137,11 @@ class DebianJoiner(AbstractJoiner):
         self._configure_ssh(context)
         self._configure_sudo(context)
         self._configure_kerberos(context)
+
+        # Enforce (apply) / report (check) the intended mode of every file we
+        # touched. A shared file left 0600 (e.g. /etc/nsswitch.conf) breaks name
+        # lookups for normal users even when its content is correct.
+        context.files.check_modes()
         return exit_code
 
     # -- steps -------------------------------------------------------------

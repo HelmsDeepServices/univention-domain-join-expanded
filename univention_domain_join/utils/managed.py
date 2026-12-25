@@ -159,6 +159,11 @@ class ManagedFiles:
         self._changed: List[str] = []
         self._feature = 'base'
         self._entries: Dict[str, List[Dict[str, str]]] = {}
+        # Intended mode for each file this run touches. Shared files (rewritten
+        # in place) default to 0644 so a normal user's glibc can read them (a
+        # 0600 /etc/nsswitch.conf makes 'id' fail even when SSSD is healthy);
+        # owned files record the explicit mode they were written with.
+        self.expected_modes: Dict[str, int] = {}
 
     @property
     def read_only(self) -> bool:
@@ -199,6 +204,44 @@ class ManagedFiles:
         self._changed.append(path)
         userinfo_logger.info('%s%s', '[dry-run] ' if self.dry_run else '', description)
 
+    def want_mode(self, path: str, mode: int) -> None:
+        """Record the intended mode for *path* (used by --check and apply)."""
+        self.expected_modes[path] = mode
+
+    def _ensure_mode(self, path: str, mode: int) -> bool:
+        """Set *path*'s mode to *mode* if it differs; return whether it changed.
+
+        In check/dry-run mode this records drift but changes nothing.
+        """
+        try:
+            current = stat.S_IMODE(os.stat(path).st_mode)
+        except OSError:
+            return False
+        if current == mode:
+            return False
+        self._record(path, 'Fix permissions on %s (%s -> %s)' % (path, oct(current), oct(mode)))
+        if self.read_only:
+            return True
+        try:
+            os.chmod(path, mode)
+        except OSError as exc:
+            userinfo_logger.warning('Could not set mode %s on %s: %s', oct(mode), path, exc)
+            return False
+        return True
+
+    def check_modes(self) -> bool:
+        """Verify each touched file still has its intended mode.
+
+        This catches drift the content comparison misses: e.g. a shared file that
+        is byte-for-byte correct but was chmodded 0600, which makes glibc skip
+        it for normal users. Records drift (and, outside check mode, fixes it).
+        """
+        drift = False
+        for path, mode in self.expected_modes.items():
+            if self._ensure_mode(path, mode):
+                drift = True
+        return drift
+
     def write_block(self, path: str, key: str, lines: List[str]) -> bool:
         """Create or update the marker block *key* in *path*.
 
@@ -209,6 +252,7 @@ class ManagedFiles:
         content = read(path)
         new_content = apply_block(content, key, lines)
         self._record_entry('block', path, key)
+        self.want_mode(path, 0o644)
         if new_content == content:
             return False
         self._record(path, 'Update %s block in %s' % (key, path))
@@ -222,6 +266,7 @@ class ManagedFiles:
         content = read(path)
         if not block_pattern(key).search(content):
             return False
+        self.want_mode(path, 0o644)
         self._record(path, 'Remove %s block from %s' % (key, path))
         if self.read_only:
             return True
@@ -238,12 +283,13 @@ class ManagedFiles:
     ) -> bool:
         """Write a fully owned file, unless it already has the wanted content.
 
-        A different file mode alone is not treated as drift: other tooling
-        (``sssd`` itself, config-management agents, the package manager) may
-        legitimately adjust modes. The mode is enforced only when the content
-        is (re)written.
+        The intended mode is recorded so that ``check_modes`` can verify it on
+        later runs (a wrong mode, e.g. a 0600 ``/etc/nsswitch.conf``, breaks name
+        lookups even when the content is correct). The mode is enforced on write
+        and re-checked by ``check_modes``.
         """
         self._record_entry('file', path, backup=backup)
+        self.want_mode(path, mode)
         existing = read(path)
         if existing == content:
             return False
@@ -256,6 +302,7 @@ class ManagedFiles:
 
     def append_once(self, path: str, line: str, description: Optional[str] = None) -> bool:
         """Append *line* to *path* only if an identical line is not present."""
+        self.want_mode(path, 0o644)
         content = read(path)
         if line in content.splitlines():
             return False
@@ -275,6 +322,7 @@ class ManagedFiles:
             new_content = regex.sub(replacement, content)
         else:
             new_content = content + ('' if not content or content.endswith('\n') else '\n') + replacement + '\n'
+        self.want_mode(path, 0o644)
         if new_content == content:
             return False
         self._record(path, description or 'Update %s' % (path,))
@@ -302,6 +350,7 @@ class ManagedFiles:
         description: Optional[str] = None,
     ) -> bool:
         """Apply *transform* to the current content of *path* and write it back."""
+        self.want_mode(path, 0o644)
         content = read(path)
         new_content = transform(content)
         if new_content == content:
@@ -322,6 +371,7 @@ class ManagedFiles:
     ) -> bool:
         """Copy *source* to *destination* unless the content already matches."""
         self._record_entry('file', destination, backup=backup or destination)
+        self.want_mode(destination, mode)
         try:
             with open(source, 'rb') as handle:
                 wanted = handle.read()

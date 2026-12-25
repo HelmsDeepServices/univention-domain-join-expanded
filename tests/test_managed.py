@@ -255,3 +255,49 @@ def test_atomic_write_new_file_is_world_readable(tmp_path):
     files = managed.ManagedFiles()
     files.rewrite(str(path), lambda c: 'created\n')
     assert (os.stat(path).st_mode & 0o777) == 0o644
+
+
+def test_check_modes_detects_wrong_mode_without_changing(tmp_path):
+    """A shared file can be byte-correct but chmodded 0600; --check must flag it."""
+    path = tmp_path / 'nsswitch.conf'
+    path.write_text('passwd: files sss\n')
+    os.chmod(path, 0o600)
+
+    files = managed.ManagedFiles(check_only=True)
+    files.rewrite(str(path), lambda c: c)   # content already correct
+    assert files.check_modes() is True
+    assert files.changed is True
+    assert (os.stat(path).st_mode & 0o777) == 0o600   # not changed in check mode
+
+
+def test_check_modes_fixes_wrong_mode_on_apply(tmp_path):
+    path = tmp_path / 'nsswitch.conf'
+    path.write_text('passwd: files sss\n')
+    os.chmod(path, 0o600)
+
+    files = managed.ManagedFiles()
+    files.rewrite(str(path), lambda c: c)
+    files.check_modes()
+    assert (os.stat(path).st_mode & 0o777) == 0o644
+
+
+def test_check_modes_clean_when_mode_correct(tmp_path):
+    path = tmp_path / 'nsswitch.conf'
+    path.write_text('passwd: files sss\n')
+    os.chmod(path, 0o644)
+
+    files = managed.ManagedFiles(check_only=True)
+    files.rewrite(str(path), lambda c: c)
+    assert files.check_modes() is False
+    assert files.changed is False
+
+
+def test_write_file_records_explicit_mode(tmp_path):
+    path = tmp_path / 'machine.secret'
+    files = managed.ManagedFiles()
+    files.write_file(str(path), 'secret', mode=0o400)
+    assert (os.stat(path).st_mode & 0o777) == 0o400
+    # A later check with the same intended mode is clean.
+    again = managed.ManagedFiles(check_only=True)
+    again.write_file(str(path), 'secret', mode=0o400)
+    assert again.check_modes() is False
