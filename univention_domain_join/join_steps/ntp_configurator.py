@@ -343,13 +343,16 @@ class NtpdConfigurator(BaseNtpConfigurator):
         _write_managed_block(path, ['server %s iburst prefer' % (dc_ip,)])
 
     def _selected_target(self, dc_ip: str) -> bool:
-        # `ntpq -n -p` prints peers; the system peer is marked with a leading '*'.
+        # `ntpq -n -p` prints peers; the tally code is the first character:
+        # '*' = system peer, '+' = candidate selected for combining. Both mean
+        # ntpd accepted the source as valid. With the 'prefer' option it will
+        # become the system peer once the clock discipline loop promotes it.
         targets = _target_addresses(dc_ip)
         process = _run(['ntpq', '-n', '-p'], check=False)
         if process.returncode != 0 or not process.stdout:
             return False
         for line in process.stdout.decode('utf-8', 'replace').splitlines():
-            if line.startswith('*') and _line_matches_target(line, targets):
+            if line[:1] in ('*', '+') and _line_matches_target(line, targets):
                 return True
         return False
 
@@ -357,15 +360,19 @@ class NtpdConfigurator(BaseNtpConfigurator):
         service = _find_unit(self.services)
         if service is not None:
             _run(['systemctl', 'stop', service], check=False)
+        # `ntpd -gq` steps the clock once and exits; this is the critical part
+        # for Kerberos, and it is independent of how quickly the daemon settles.
         _run(['ntpd', '-gq', '-c', self.config_path()], timeout=60)
         if service is not None:
             _run(['systemctl', 'start', service])
         else:
             _restart_service(self.services)
-        _wait_for(lambda: self._selected_target(dc_ip), timeout=30)
+        # ntpd converges much more slowly than chrony/timesyncd, so wait longer.
+        _wait_for(lambda: self._selected_target(dc_ip), timeout=90)
         if not self._selected_target(dc_ip):
+            userinfo_logger.debug('ntpq output:\n%s', _run(['ntpq', '-n', '-p'], check=False).stdout.decode('utf-8', 'replace'))
             raise NtpConfigurationException(
-                '%s was configured to use %s, but it is not the selected time source. '
+                '%s was configured to use %s, but it is not a selectable time source. '
                 'Please make sure the DC is reachable on UDP port 123 or use --no-ntp-update.' % (self.name, dc_ip)
             )
 
