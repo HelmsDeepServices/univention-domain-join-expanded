@@ -21,12 +21,12 @@ FULL_VERSION="${EPOCH}:${VERSION}"
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 DATE="$(date -R)"
 
-exec python3 - "$ROOT" "$FULL_VERSION" "$DATE" <<'PY'
+exec python3 - "$ROOT" "$FULL_VERSION" "$VERSION" "$DATE" <<'PY'
 import os
 import re
 import sys
 
-root, full_version, date = sys.argv[1], sys.argv[2], sys.argv[3]
+root, full_version, plain_version, date = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 
 names = {
     'lib': 'univention-domain-join-expanded',
@@ -74,4 +74,19 @@ for pkg, name in names.items():
     with open(path, 'w', encoding='utf-8') as handle:
         handle.write(stanza + body)
     print('set-deb-version: set %s to %s' % (name, full_version))
+
+# Keep setup.cfg's version in step so `pip install .`, importlib.metadata and the
+# config file's generator_version report the same version the packages carry.
+# setup.cfg takes a PEP 440 version without the Debian epoch.
+setup_cfg = os.path.join(root, 'setup.cfg')
+if os.path.isfile(setup_cfg):
+    with open(setup_cfg, encoding='utf-8') as handle:
+        text = handle.read()
+    new_text, count = re.subn(r'(?m)^version\s*=.*$', 'version = %s' % plain_version, text, count=1)
+    if count:
+        with open(setup_cfg, 'w', encoding='utf-8') as handle:
+            handle.write(new_text)
+        print('set-deb-version: set setup.cfg version to %s' % plain_version)
+    else:
+        print('set-deb-version: warning: no version line in setup.cfg', file=sys.stderr)
 PY
