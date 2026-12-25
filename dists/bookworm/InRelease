@@ -4,40 +4,40 @@ Hash: SHA512
 Architectures: amd64
 Codename: bookworm
 Components: main
-Date: Fri, 25 Dec 2026 18:34:55 +0000
+Date: Fri, 25 Dec 2026 18:41:35 +0000
 Description: Univention Domain Join Expanded packages for bookworm
 Label: univention-domain-join-expanded
 Origin: Univention Domain Join Expanded
 Suite: bookworm
 MD5Sum:
- e038b5de815a148955e0a718faae91dd              257 Release
- bc1f0effab9c6632a7cdfb1938b13f0a             4130 main/binary-amd64/Packages
- defe4382fcd4c72506b669e44b1d9826             1537 main/binary-amd64/Packages.gz
+ c7462ce91989d97c551b927666115e4e              257 Release
+ 2fdf6e8956562c806ef216a166d1f945             8260 main/binary-amd64/Packages
+ 156c9149683169f7c9c8b2c9fd1a1847             2300 main/binary-amd64/Packages.gz
 SHA1:
- 7dbdfdc2a2776db5730a04356716559a1986dd5a              257 Release
- b1b69284f3e176b5cc74e37752fe71b613c00648             4130 main/binary-amd64/Packages
- cdf6b65a6f81d96732bbf2c76b956c6001c62fb6             1537 main/binary-amd64/Packages.gz
+ ca8381b1e14e23ec854e626bce92f79ccd4ba755              257 Release
+ a8e666aee6d81bd82acaca4322eb4be01c7b9709             8260 main/binary-amd64/Packages
+ 921d3e5df492d292fb8afc38d65a42eedde8df8c             2300 main/binary-amd64/Packages.gz
 SHA256:
- b54d1d77fe915313f68ce09a0ddacab00ce9be21516ede88da5f0c87ca284551              257 Release
- 20cfe5c389e291002ef5988552624d20f1d5154cd941c99595e20d324ea082b4             4130 main/binary-amd64/Packages
- c07ab26884687fafb2a353e23bf4b71b1bae883cf0a9f7f4214c9f3905a1f0f3             1537 main/binary-amd64/Packages.gz
+ 91d419b559d43bfc388e4c3fc126586517a2df6bc07df1b1fa580e072b4ed788              257 Release
+ cf6d735c53ca523c8bedff38e0a12cf79cf2a629f3ded7c8524e836dab7bddfb             8260 main/binary-amd64/Packages
+ a903f3571d514fb44555e1d7fa4bc6ff6bf396a4ed5b3fd9137302c9db1295b7             2300 main/binary-amd64/Packages.gz
 SHA512:
- 1d4ffe18cb6a5cb4fec575c8a4cda0ff909a7d260e646774bb16b380424722e4007c6d1d7a51d39e8cafcdcd88fb0ec80c25d015faa22d25d257b39f17c611e4              257 Release
- 7936d65d4b572022d6700e4b19548c9f7b59d9f66892c8af5678da3b2814dfadc9f6523b66f51a53b2018392bc51650b1e4f1d687ec64046782f13def5fb0426             4130 main/binary-amd64/Packages
- 2486c399cbe048ebcf392e2694d87b93571a14699c8e4793b84c05038aa8e8d3dca18ed0d6316e5d5fe81244e78284d616b5d1c30f1c599f59b2361da3848ecb             1537 main/binary-amd64/Packages.gz
+ 3d1c11162ca7e94de926a2e683d8d26b27a19757c4313ee2d38dfa53303cc9b141840394a613d9bd1d709088eccd7e5ba93c15ae2ab769bfdfdecd39500273f9              257 Release
+ 1b37fa9e0c164674143b0d2935adfbb415442139506ca0d0d6e83a3d3b12e1be6d0128eb0611d0066d228ba3e277cf261fc3b7c198b718edab2f5fe3052cf957             8260 main/binary-amd64/Packages
+ d46db4383493c962493a2a09b5d288694c3f6d0c932143315329aeb62ebe37c36c6e8b9a73d82130284f76802a90926863d8bf1597f1274871a2ea826cb05e29             2300 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iQIzBAEBCgAdFiEE12kqq9uWMfyQJkGZkPbG3vlI3pUFAmsut1AACgkQkPbG3vlI
-3pXS9Q//bUkujR/5l+4L58jDtaJrzK9MIFcEnKBc3isSrWKV0C7WMsdGKqClrw0x
-glecx4r/yRhadEyTxoXftK3oG9goAfxg+akV4LKCXUcJJ6OlCEP8QDj2s38zAkMl
-cR8rF2VI+Cz/L5tsJshZ0qDNU1yJqQMEcreIJgYfx3eqpJ+60vx+bVqa969FJIOp
-eBw8zNmxU+XsYtGqRY/iN4USPwlCPwkVFx/vDUx2pJQucelg6WZs33dHeLFhR8J2
-Qnbpg3orMPV/uq89QTlAImRQGrYgUx/9hvZDCt+U799Xsr9T3uxuUcHs/klmMOkT
-TwMGHKORcxAPTg6mIMsbNxpCtwqCWT/KXf3ZOWhSq8lB2lFLe3dl5bpoAE4FvSYW
-NjPaIUzoM+Iea5FZyA/OEhWmlvdf7ofYUp/tgeDZoLX2QYSujlYfNLxnHYAYn6UP
-YLW7NWfuKKdmADRGu9K8hceprxleHHnNjYaJa6cCnI1B1d68Unw3wtw4FUM5Fy/b
-SThYgArmrTAtamtjmGQMOnL0RgrSI6W43EpkUOri7egIxhi7z8z4a4AajispXQ2m
-sCXzhAsO+LPAuvQ/C4Rawkge8VT93SqyzNFonX5S8U/s/LmwRCUJXBAbT4OUe7LR
-OP+OHzCUDcaeXkO7DEj+seKxnJwzVDDKVrpNnvdUAi2tcM0V7kg=
-=zRfz
+iQIzBAEBCgAdFiEE12kqq9uWMfyQJkGZkPbG3vlI3pUFAmsuuOAACgkQkPbG3vlI
+3pUm5g/+JmOwY73jAMyxtWXCPhRHON5spI9YfokqxWkp8GefDEVoR5Oq04fyXo/Q
+UBmC+G3rNkRpo+2FEw1j7fuZNUaAQhrHn0TFP/Pq3dGa4tyScQUnBfq5T4s7yPw5
+ZEd9ObBJC1DJHV3nnvtNOHDhVCm9PosQYodvOZhWE8sd2NTGymuJpXxpeFdNEB6K
+HCpQuMYttdbx6Yu3WMvunz+VOR6o6apFAaN85UY2uKYK9hAHB8aQWNsT28yA1WgF
+V1cy8yvTakzLCq5A9hcr9ltiQOY+qFar3ggXXMYTPk8vHQoQ524MvHT7cTSDCU68
+H19AIwUW20lE+dR0UuoVPDUiZYcg6GvpQIjUJLTvhRH2MswRw6GTczT0tyerzWJT
+5g9hjM1jV3Ot7kpN09hKWR7xEFFPGy0prb+o5FwjKVkIa+XR2q5P5nwMTorBWq1J
+1t7YPT7luA2wdA1jQZ05EgZi6S0YYTzGCRgYzt3hMUjBgJfKKiVo7QqyOlPWZWgT
+DH1zmjFYKA0wb1g+vGX8L4qdaNOEY47JBe+zUwrFGRYh/cxSVoajLgq0f/v1wE4D
+JY2ilP2icDucriRQK9EL66kct702tVXcP+Zy/FSj7IZjKP85oh5UEZ2If3Sb6Dv6
+ri7t3SR1l9Xqyff71c/KcV8Uzdp5/uKQhp1om8bziFYj8ybzNdY=
+=Liws
 -----END PGP SIGNATURE-----
