@@ -197,20 +197,48 @@ jobs:
       - name: Stamp versions
         run: sh packaging/set-deb-version.sh "${{ steps.version.outputs.version }}"
 
-      - name: Build RPMs in ${{ matrix.image }}
+      - name: Build and sign RPMs in ${{ matrix.image }}
         env:
           IMAGE: ${{ matrix.image }}
           DIST: ${{ matrix.dist }}
+          GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
         run: |
+          set -eu
+          # Write the signing key to a temp file that the container can mount.
+          keyfile="$(mktemp)"
+          if [ -n "${GPG_PRIVATE_KEY:-}" ]; then
+            printf '%s' "$GPG_PRIVATE_KEY" > "$keyfile"
+          fi
           docker run --rm \
             -e DIST="$DIST" \
+            -e GPG_KEY_ID="$GPG_KEY_ID" \
+            -e GPG_PASSPHRASE="$GPG_PASSPHRASE" \
+            -e HAVE_KEY="$([ -n "${GPG_PRIVATE_KEY:-}" ] && echo 1 || echo 0)" \
             -v "$GITHUB_WORKSPACE":/src \
+            -v "$keyfile":/key.asc:ro \
             -w /src \
             "$IMAGE" \
             bash -euxo pipefail -c '
-              dnf -y install rpm-build rpmdevtools python3-devel python3-setuptools tar
+              dnf -y install rpm-build rpmdevtools python3-devel python3-setuptools tar gnupg2
               sh packaging/build-rpm.sh
+              if [ "$HAVE_KEY" = "1" ]; then
+                export GNUPGHOME="$(mktemp -d)"
+                gpg --batch --import /key.asc
+                if [ -n "$GPG_PASSPHRASE" ]; then
+                  passfile="$(mktemp)"
+                  printf "%s" "$GPG_PASSPHRASE" > "$passfile"; chmod 600 "$passfile"
+                  signcmd="%{__gpg} gpg --batch --yes --pinentry-mode loopback --passphrase-file $passfile --armor --detach-sign --output %{__signature_filename} %{__plaintext_filename}"
+                else
+                  signcmd="%{__gpg} gpg --batch --yes --armor --detach-sign --output %{__signature_filename} %{__plaintext_filename}"
+                fi
+                for rpm in out/"$DIST"/*.rpm; do
+                  rpmsign --define "_gpg_name $GPG_KEY_ID" --define "__gpg_sign_cmd $signcmd" --addsign "$rpm"
+                done
+              fi
             '
+          rm -f "$keyfile"
 
       - name: Show built RPMs
         run: ls -l "out/${{ matrix.dist }}"
