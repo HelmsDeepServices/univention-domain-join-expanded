@@ -151,3 +151,31 @@ def test_sudo_wrapper_removed_when_disabled(monkeypatch, tmp_path):
     )
     joiner.revert_disabled_features(context)
     assert not wrapper.exists()
+
+
+def test_strip_legacy_ntp_block():
+    from univention_domain_join.join_steps.ntp_configurator import _strip_legacy_ntp_block
+    content = (
+        '#comment\n\n'
+        '# BEGIN UCS NTP managed by univention-domain-join\n'
+        'server ucs.example.com iburst prefer\n'
+        '# END UCS NTP managed by univention-domain-join\n'
+    )
+    out = _strip_legacy_ntp_block(content)
+    assert 'UCS NTP managed by univention-domain-join' not in out
+    assert 'server ucs.example.com' not in out
+    assert '#comment' in out
+
+
+def test_adopt_detects_legacy_ntp_marker(tmp_path, monkeypatch):
+    from univention_domain_join import adopt
+    chrony = tmp_path / 'chrony.conf'
+    chrony.write_text(
+        '# BEGIN UCS NTP managed by univention-domain-join\n'
+        'server ucs.example.com iburst prefer\n'
+        '# END UCS NTP managed by univention-domain-join\n'
+    )
+    monkeypatch.setattr(adopt, 'NTP_DROPIN', str(tmp_path / 'no-dropin'))
+    monkeypatch.setattr(adopt, 'CHRONY_CONFIGS', (str(chrony),))
+    monkeypatch.setattr(adopt, 'NTPD_CONFIGS', ())
+    assert adopt._ntp_configured() is True

@@ -128,6 +128,11 @@ def _ntp_configured() -> bool:
     for path in CHRONY_CONFIGS + NTPD_CONFIGS:
         if has_block(path, 'ntp'):
             return True
+        # The original script wrote a differently worded marker:
+        #   # BEGIN UCS NTP managed by univention-domain-join
+        # Recognise it so adopt detects an existing NTP configuration.
+        if 'UCS NTP managed by univention-domain-join' in _read_text(path):
+            return True
     return False
 
 

@@ -19,6 +19,19 @@ debug_logger = logging.getLogger('debugging')
 
 BLOCK_KEY = 'ntp'
 
+# The original univention-domain-join script wrote its NTP server as a block with
+# this marker. Strip it when writing our own block so migrating a machine joined
+# by the old script does not leave two NTP server lines behind.
+LEGACY_MARKER = 'UCS NTP managed by univention-domain-join'
+_LEGACY_BLOCK_RE = re.compile(
+    r'^#+ *BEGIN UCS NTP managed by univention-domain-join\b.*?^#+ *END UCS NTP managed by univention-domain-join\b[^\n]*\n?',
+    re.DOTALL | re.MULTILINE,
+)
+
+
+def _strip_legacy_ntp_block(content: str) -> str:
+    return _LEGACY_BLOCK_RE.sub('', content)
+
 
 class NtpConfigurationException(Exception):
     pass
@@ -263,6 +276,11 @@ class ChronyConfigurator(BaseNtpConfigurator):
         dropin = self._find_dropin()
         if dropin:
             with context.files.feature('ntp'):
+                context.files.rewrite(
+                    self.config_path(),
+                    _strip_legacy_ntp_block,
+                    description='Remove legacy NTP block from %s' % (self.config_path(),),
+                )
                 context.files.write_file(
                     dropin,
                     '# BEGIN UCS NTP managed by univention-domain-join-expanded (%s)\n%s\n'
@@ -273,6 +291,11 @@ class ChronyConfigurator(BaseNtpConfigurator):
             return
         path = self.config_path()
         with context.files.feature('ntp'):
+            context.files.rewrite(
+                path,
+                _strip_legacy_ntp_block,
+                description='Remove legacy NTP block from %s' % (path,),
+            )
             context.files.write_block(path, BLOCK_KEY, [server_line])
 
     def remove_config(self, context: JoinContext) -> None:
@@ -325,6 +348,11 @@ class NtpdConfigurator(BaseNtpConfigurator):
     def write_config(self, context: JoinContext, dc_ip: str) -> None:
         path = self.config_path()
         with context.files.feature('ntp'):
+            context.files.rewrite(
+                path,
+                _strip_legacy_ntp_block,
+                description='Remove legacy NTP block from %s' % (path,),
+            )
             context.files.write_block(path, BLOCK_KEY, ['server %s iburst prefer' % (dc_ip,)])
 
     def remove_config(self, context: JoinContext) -> None:
