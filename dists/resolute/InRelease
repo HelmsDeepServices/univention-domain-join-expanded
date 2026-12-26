@@ -1,0 +1,43 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Architectures: amd64
+Codename: resolute
+Components: main
+Date: Sat, 26 Dec 2026 01:29:09 +0000
+Description: Univention Domain Join Expanded packages for resolute
+Label: univention-domain-join-expanded
+Origin: Univention Domain Join Expanded
+Suite: resolute
+MD5Sum:
+ daeac807876d74cbec8d5b92a585360d              257 Release
+ f128a739611c120decce0b4043ae3439             4290 main/binary-amd64/Packages
+ ad9aae440e9707f321a23b8fda03c962             1590 main/binary-amd64/Packages.gz
+SHA1:
+ f13b8c73a717a98dddc4b353d466885e656e2f72              257 Release
+ 41f317646a13ccf5b760de6ab80e0a7c05cea482             4290 main/binary-amd64/Packages
+ ff5425afd2060474328419e2dee568dcad3d2b88             1590 main/binary-amd64/Packages.gz
+SHA256:
+ 80dc534d821a45efdad2229eab8283ac8a9215ab4b8ec75b3c82973c59fd1b87              257 Release
+ 0fa04f148c17d044710f49691f4b3f9efb87edff96ab59771866e511234dc5d7             4290 main/binary-amd64/Packages
+ 229a32cbf010616a15fc454eeb771669fd3515798831159b5c435cc86cae5fd9             1590 main/binary-amd64/Packages.gz
+SHA512:
+ 3e87b5a74c95f94252dc7f6d6f2f1d641bb2dbfce993d6c563f6325593ec1425da340e6c11f3d54fa912cde0a52634cff1f4aea34f6bcd95847650d0d344f8a2              257 Release
+ 23755863290dedde26ddedc416106baee038d5fb358c052363d386472141171695a79054e88f438e8202f1eeba5cee4b546c39fd19deb6cfac70c871e510cece             4290 main/binary-amd64/Packages
+ dde7a07d5914942b34171c0400a3679859afed831e7a5cb5be0ac5b9372dc18494b174b59f376385cdfd00dfe33601a479fcbca2ac75ed9895c2154e49d36f44             1590 main/binary-amd64/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iQIzBAEBCgAdFiEE12kqq9uWMfyQJkGZkPbG3vlI3pUFAmsvGGYACgkQkPbG3vlI
+3pXwgA/5AWea85G3s45+NKdrXYxeBnFqIKCZ0niT7FlGXIWPCK4i2B3z0UPDr/iE
+4+SNYuYGNubH5eOx4ROz+/+kSuQ9sOz5A0KTgRzV9YhTX5RpKN1TIuEOB8MJruKs
+bnUiC6TlNkjXuh1bbktyL+PxBPsB6pGqj55hNId2Thp+Hz9V85abBEpxKSNefHJ+
+gdF90JHGLRa5gLXtgGrwxa1L0y0vR5JxwmqRyf6PR5zfGU7ctozrRpC67rCzuSvF
+KrVcA7+PQFgVmDh3+Mu/ngC9yOX4XVBjr1p3BSk/YsGGZK8rp6zIBMHjJaLglvU/
+bbCDMSmm5Qx7fcTtWUkbbmXEThkmgI1Lz2fEHbJGInmCQhNYVJblgJR5b+LijZ5W
+OSMt1HBWUsJLeQ3n+D2/08bonJyF8lQwKMFC2+NnEoKUaxwIKlW8+BfU/BmcrQzQ
+sTAhbjy/uMQxvWWEuvJR2zeseLdVbnppl6Sm+t6FEsXFDCip2wPzx8TsKkCTNX7p
+Jm1zLyJmC7leDGHIHi7UknKC2338E0cHBkaWamd53fo7uNQcRSuMw/vFQL6AB/q7
+yaV3HforHM53yI0FjGe4T32jVrMLNvgw0Id8BFLpR+F/YARNAyM4kByOnx9DSwAb
+Wx6Y9SQhPiom5a+miPldwwFsl53rHPUF19nMXId6gqhwzHHYEHU=
+=Lf3I
+-----END PGP SIGNATURE-----

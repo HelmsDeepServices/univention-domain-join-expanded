@@ -1,24 +1,24 @@
 Architectures: amd64
 Codename: noble
 Components: main
-Date: Fri, 25 Dec 2026 23:07:12 +0000
+Date: Sat, 26 Dec 2026 01:29:09 +0000
 Description: Univention Domain Join Expanded packages for noble
 Label: univention-domain-join-expanded
 Origin: Univention Domain Join Expanded
 Suite: noble
 MD5Sum:
- 25a59d93bdd5a7b4e9de366b0bcddaea              248 Release
- ba666c83eda516a82449e245f11dbe77            16992 main/binary-amd64/Packages
- 177ee5c40ff5d56101b2bf5d042607bd             3888 main/binary-amd64/Packages.gz
+ d9703b466d4ef892f18808743f97a984              248 Release
+ a7a83ea164b609583c7e1319acd45c77            21270 main/binary-amd64/Packages
+ 97b96d9a36316b54d69f3df66760230d             4652 main/binary-amd64/Packages.gz
 SHA1:
- 3c505b686538878930b57d65d016e90c5572cfbd              248 Release
- a15ab4dcfb0d7df7a3388204ca5c28b7c1e34926            16992 main/binary-amd64/Packages
- a4d735bc5c76a96c7eb5957a817e86482bbf3a23             3888 main/binary-amd64/Packages.gz
+ a7aae1dad8d669d97327429825671641c9d2cfc8              248 Release
+ fce95974cf1fa217cd9137c32487d03746cbf5ca            21270 main/binary-amd64/Packages
+ 031859418e32acaf01e8a3c9c6b22d12ba14c07b             4652 main/binary-amd64/Packages.gz
 SHA256:
- be1d1576d8ed3b496048ba23d90304478675086cba149614161d5e022638ed70              248 Release
- d880494b3549b17e1ccf8f57ac1f698c70b1330f9371d5627c6a60405bada787            16992 main/binary-amd64/Packages
- ff39ea6372c94e699e7e7084c9ad0fdb20961329af41e5465c313e8bda120192             3888 main/binary-amd64/Packages.gz
+ 965a8bb2bae6e43e876c40d09326d3b311b3a50eda4d20d7f959f196d085dd9a              248 Release
+ 950c436cb0a3760f2710d7890982c3d7c18e07a595756e04d10779b5df2fd1e9            21270 main/binary-amd64/Packages
+ 38b87661d5d07165b40ea75f27a919d34f0cc80a7100875eff52083e2e316663             4652 main/binary-amd64/Packages.gz
 SHA512:
- 42bcf9d5a5d95c157a74dc8216adc316cfb69547878480ae271cdda2b8ef2e917a9d4de794636d7161a6133c68c513a22f1dbe538fea802ddc954a15b213654c              248 Release
- 7eea08dd9c99ef907c52a6c062ce6b19af54c873a3ffff130e762f46143a60afc14fed9e0fe602aede50b1af8a613ee4c8459dc8af3b5b41aed4031708879d2b            16992 main/binary-amd64/Packages
- 485b4b1b965b0cfb87be928243dfd6edd8cbd0a661e3e59b139e16127fe28885bdc769f269cfef320954d510ba324e1a433b0016fea2eda597a9fecb187b8f15             3888 main/binary-amd64/Packages.gz
+ 3fb7bb686fb826f13ee4bc0c95636f05b9208199fbb6b528467cd5fd6d9e4324a5e61d8f210db3b7ef02e34472ebfb1e5c303470b36e06148410f7e9326f75f2              248 Release
+ debd75a2a3697e2900d41743ded5a4b51e8fc8ea942d8ebaae4c42c2f0b2c265b4fe56efc87b2e6991699529fa8e05f4db3c374e6f47d6f536edbbc34c0298c7            21270 main/binary-amd64/Packages
+ 09551cf96548370013f8b89cb2a01190f9078ab8cc8904529c65333ba70482a093defb62c9f8d2854594fd94a34dee31a1d2ceb8e3852a16bb89322989c628f5             4652 main/binary-amd64/Packages.gz
