@@ -221,7 +221,7 @@ jobs:
             -w /src \
             "$IMAGE" \
             bash -euxo pipefail -c '
-              dnf -y install rpm-build rpmdevtools python3-devel python3-setuptools tar gnupg2
+              dnf -y install rpm-build rpm-sign rpmdevtools python3-devel python3-setuptools tar gnupg2
               sh packaging/build-rpm.sh
               if [ "$HAVE_KEY" = "1" ]; then
                 export GNUPGHOME="$(mktemp -d)"
