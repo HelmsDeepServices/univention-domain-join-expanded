@@ -165,14 +165,16 @@ sudo univention-domain-join-cli --config /etc/univention/domain-join-expanded.co
 
 ## Packages (recommended)
 
-Packages are built by GitHub Actions and published to a signed apt repository on
-GitHub Pages. Installing them replaces the official `univention-domain-join`
-packages (newer epoch, `Conflicts`/`Replaces`). See
-[doc/packaging.md](doc/packaging.md) for the repository layout, client setup and the
-signing-key secrets.
+Packages are built by GitHub Actions and published to a signed apt repository
+(Debian/Ubuntu) and a signed dnf repository (RHEL family) on GitHub Pages.
+Installing them replaces the official `univention-domain-join` packages (newer
+epoch, `Conflicts`/`Replaces`). See [doc/packaging.md](doc/packaging.md) for the
+repository layout, client setup and the signing-key secrets.
 
-The release pipeline currently covers **Debian (bookworm, trixie)**. RPM/RHEL and
-Ubuntu packaging will follow.
+The release pipeline currently covers **Debian 12/13, Ubuntu 22.04/24.04/26.04,
+and Rocky/RHEL 9/10**.
+
+### Debian / Ubuntu (apt)
 
 The simplest install is the keyring bootstrap package, which adds the repository
 signing key and source for you:
@@ -189,9 +191,43 @@ sudo apt install univention-domain-join-expanded-gui      # + Qt GUI (pkexec)
 
 After the repository is configured, updates arrive with normal `apt upgrade`.
 
+### Rocky Linux / RHEL / AlmaLinux / Fedora (dnf)
+
+The dnf repository is served under `rpm/el9` (Rocky/RHEL 9) and `rpm/el10`
+(Rocky/RHEL 10). Import the signing key and add the repo, then install. The
+engine uses only the Python standard library, so **no EPEL/CRB is required** for
+the CLI/TUI.
+
+```shell
+base=https://helmsdeepservices.github.io/univention-domain-join-expanded
+
+# Import the signing key
+sudo rpm --import "$base/rpm/domain-join-expanded.asc"
+
+# Add the repository (use rpm/el10 on Rocky/RHEL 10)
+sudo tee /etc/yum.repos.d/domain-join-expanded.repo >/dev/null <<EOF
+[domain-join-expanded]
+name=Univention Domain Join Expanded
+baseurl=$base/rpm/el9
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=$base/rpm/domain-join-expanded.asc
+EOF
+
+sudo dnf install univention-domain-join-expanded-cli      # CLI
+sudo dnf install univention-domain-join-expanded-tui      # + dialog TUI
+# The GUI package needs python3-qt5 and polkit (from EPEL) and a desktop:
+# sudo dnf install univention-domain-join-expanded-gui
+```
+
+After the repository is configured, updates arrive with normal `dnf upgrade`.
+The GUI package (`-gui`) pulls `python3-qt5` from EPEL, so it needs EPEL enabled;
+the CLI and TUI do not.
+
 ### Signing key fingerprint
 
-Verify the keyring package's key against this fingerprint before trusting it
+Verify the repository signing key against this fingerprint before trusting it
 (the full procedure is in [doc/packaging.md](doc/packaging.md)):
 
 ```

@@ -32,8 +32,9 @@ real packages (the official ones, at epoch 0), never our own GUI, which merely
 `Provides: univention-domain-join` at epoch 1. So installing our CLI removes the
 official GUI without breaking our own.
 
-> Scope: the release pipeline currently builds and publishes **Debian 12/13 and
-> Ubuntu 22.04/24.04/26.04**. RPM/RHEL publishing is still to be added.
+> Scope: the release pipeline builds and publishes **Debian 12/13, Ubuntu
+> 22.04/24.04/26.04, and Rocky/RHEL 9/10** (apt + dnf). Fedora is not yet in the
+> RPM matrix.
 
 > Tested vs intended: the **CLI** and **TUI** packages are tested end to end on
 > Debian 12/13 (install, join, `--check`, reboot, in-place `apt upgrade`). The
@@ -247,11 +248,10 @@ forces a refetch. GitHub Pages also takes about a minute to redeploy after a pus
 
 These are known gaps, tracked for later work; nothing here is claimed to work yet:
 
-- **RPM/RHEL** — the spec, `build-rpm` and `install-smoke-rpm` CI jobs (Rocky 9
-  and 10), and the signed dnf repo publisher (`packaging/publish-rpm-repo.sh`)
-  are in place, but the RPMs have **not been built or validated on a real Rocky
-  machine yet**. The `install-smoke-rpm` job installs them in `rockylinux:9`/`:10`;
-  a real join is still to be tested (see the Rocky test plan).
+- **RPM/RHEL** — built, signed and published for `el9` and `el10`; validated on
+  real Rocky 9 and Rocky 10 hosts (signed dnf install, adopt, apply, `--check`,
+  reboot, domain `id`, LDAP `sudo`). See [test-plan-rocky.md](test-plan-rocky.md).
+  Note: use `rpm/el10` on Rocky/RHEL 10 (the el9 RPMs need `python(abi) = 3.9`).
 - **Fedora** — not in the RPM matrix yet.
 - **GUI validation** — the Qt GUI is packaged and intended to run unprivileged
   through `pkexec`, but has not been launched/tested.

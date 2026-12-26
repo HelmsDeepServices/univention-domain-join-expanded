@@ -1,11 +1,61 @@
 # Rocky Linux 9 / 10 test plan
 
 The RHEL-family join steps (`*_rhel.py`, `distributions/rocky.py`) are wired and
-the RPM packaging/CI is in place, but **no Rocky machine has run a real join yet**.
-Walk through this on a Rocky 9 box (e.g. `hds-linux-2`) and, if you have one, a
-Rocky 10 box. Report each ✅/❌ with output + logs.
+the RPM packaging/CI is in place. Walk through this on a Rocky 9 box (e.g.
+`hds-linux-2`) and, if you have one, a Rocky 10 box. Report each ✅/❌ with output
++ logs.
 
 Legend: ✅ pass, ❌ fail (paste output + `journalctl`/logs), ⚠️ note.
+
+## Results (Rocky 9 and Rocky 10, packages 1.0.14 / 1.0.15)
+
+Both a Rocky 9 box (`hds-linux-2`, KVM) and a Rocky 10 box (`hds-vm-rocky`, LXC)
+were installed from the signed dnf repo and exercised end to end:
+
+- ✅ Signed dnf install with `gpgcheck=1` and `repo_gpgcheck=1` (1.0.14 and 1.0.15).
+- ✅ `--adopt` on a machine joined by the original script.
+- ✅ `--apply` converges; `--check` reports no drift (exit 0).
+- ✅ Domain identity: `id <user>` and `getent passwd <user>` resolve (uid/gid).
+- ✅ LDAP sudo: `sudo -l -U <user>` shows the DC rule (`(root) ALL`) via
+  `sssd-sudo` + `with-sudo`.
+- ✅ Survives a reboot: SSSD active, `id`/`getent`/`sudo -l` still work, local
+  user login still works.
+- ✅ `/etc/pam.d/sudo` stays the stock include (no injected `pam_sss`).
+
+### Bugs found and fixed during this testing
+
+These only surfaced on a real RHEL-family host; the Debian/Ubuntu
+`pam-auth-update` path never had them.
+
+1. **Custom authselect profile broke local logins.** The first RHEL PAM
+   implementation created `custom/ucs-join` by copying the `sssd` profile and
+   hand-editing `system-auth`/`password-auth`. This corrupted the PAM stack so
+   that even *local* password SSH failed (`pam_unix(sshd:auth): authentication
+   failure`, then `pam_sss: User not known`). Fixed by using the stock profile
+   with features: `authselect select sssd with-mkhomedir with-sudo --force`.
+   (commit `5cb53b2`)
+2. **`authselect list-features` needs the profile id.** Without the profile
+   argument it errors ("Missing option: Profile identifier.") and prints
+   nothing, so every feature looked unsupported and the join silently selected
+   plain `sssd`, dropping `with-mkhomedir` and `with-sudo`. Fixed by passing the
+   profile id. (commit `0afa34e`)
+3. **Legacy NTP marker not recognised on adopt.** The original script wrote
+   `# BEGIN UCS NTP managed by univention-domain-join`; adopt only checked the
+   new `# BEGIN UCS domain join (ntp)` marker, so `configure_ntp` came out
+   `false`. Fixed adopt detection and strip the legacy block when writing the
+   new one. (commit `aeb4af4`)
+
+### Notes
+
+- **Rocky 10 must use `rpm/el10`.** The el9 packages require `python(abi) = 3.9`
+  and fail to install on Rocky 10 (Python 3.12). Point the repo at `rpm/el10`.
+- **NTP in containers.** On an LXC container `configure_ntp` should stay `false`
+  (the time daemon cannot set the clock in a container); `systemd-detect-virt`
+  reports `lxc`. This is a container limitation, not a join failure.
+- **SELinux.** Verified working under Enforcing on the Rocky 9 KVM host. The
+  Rocky 10 box was a container with SELinux disabled.
+- **`ntpsec` on Rocky 9** provides the `ntpd` binary and `ntpd` service name;
+  detection selects it correctly even though the package is `ntpsec`.
 
 ## 0. Prerequisites
 
