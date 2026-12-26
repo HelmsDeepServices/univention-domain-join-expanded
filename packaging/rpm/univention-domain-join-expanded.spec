@@ -73,9 +73,10 @@ Dialog/whiptail based text user interface.
 
 %install
 %py3_install
-# %py3_install already creates the univention-domain-join{,-cli,-tui} launchers
-# from the console_scripts entry points in setup.cfg; the wrapper subpackages
-# list them in %files. Only the desktop assets need installing here.
+# The Python install step already creates the univention-domain-join,
+# univention-domain-join-cli and univention-domain-join-tui launchers from the
+# console_scripts entry points in setup.cfg; the wrapper subpackages list them
+# in their file sections. Only the desktop assets need installing here.
 install -d %{buildroot}%{_datadir}/applications %{buildroot}%{_datadir}/pixmaps %{buildroot}%{_datadir}/polkit-1/actions
 install -m 0644 univention-domain-join.desktop %{buildroot}%{_datadir}/applications/
 install -m 0644 univention-domain-join.svg %{buildroot}%{_datadir}/pixmaps/
