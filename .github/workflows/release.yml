@@ -229,9 +229,9 @@ jobs:
                 if [ -n "$GPG_PASSPHRASE" ]; then
                   passfile="$(mktemp)"
                   printf "%s" "$GPG_PASSPHRASE" > "$passfile"; chmod 600 "$passfile"
-                  signcmd="%{__gpg} gpg --batch --yes --pinentry-mode loopback --passphrase-file $passfile --armor --detach-sign --output %{__signature_filename} %{__plaintext_filename}"
+                  signcmd="%{__gpg} gpg --batch --yes --no-verbose --pinentry-mode loopback --passphrase-file $passfile --no-armor --detach-sign --output %{__signature_filename} %{__plaintext_filename}"
                 else
-                  signcmd="%{__gpg} gpg --batch --yes --armor --detach-sign --output %{__signature_filename} %{__plaintext_filename}"
+                  signcmd="%{__gpg} gpg --batch --yes --no-verbose --no-armor --detach-sign --output %{__signature_filename} %{__plaintext_filename}"
                 fi
                 for rpm in out/"$DIST"/*.rpm; do
                   rpmsign --define "_gpg_name $GPG_KEY_ID" --define "__gpg_sign_cmd $signcmd" --addsign "$rpm"
