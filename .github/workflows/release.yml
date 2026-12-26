@@ -170,9 +170,98 @@ jobs:
             '
 
   # ---------------------------------------------------------------------------
+  build-rpm:
+    name: build rpm ${{ matrix.dist }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - dist: el9
+            image: rockylinux:9
+          - dist: el10
+            image: rockylinux:10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Determine package version
+        id: version
+        run: |
+          set -eu
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=0.0.0+ci.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Stamp versions
+        run: sh packaging/set-deb-version.sh "${{ steps.version.outputs.version }}"
+
+      - name: Build RPMs in ${{ matrix.image }}
+        env:
+          IMAGE: ${{ matrix.image }}
+          DIST: ${{ matrix.dist }}
+        run: |
+          docker run --rm \
+            -e DIST="$DIST" \
+            -v "$GITHUB_WORKSPACE":/src \
+            -w /src \
+            "$IMAGE" \
+            bash -euxo pipefail -c '
+              dnf -y install rpm-build rpmdevtools python3-devel python3-setuptools python3-wheel tar
+              sh packaging/build-rpm.sh
+            '
+
+      - name: Show built RPMs
+        run: ls -l "out/${{ matrix.dist }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rpm-${{ matrix.dist }}
+          path: out/${{ matrix.dist }}/*.rpm
+          if-no-files-found: error
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  install-smoke-rpm:
+    name: install smoke rpm ${{ matrix.dist }}
+    needs: [build-rpm]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - dist: el9
+            image: rockylinux:9
+          - dist: el10
+            image: rockylinux:10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download ${{ matrix.dist }} RPMs
+        uses: actions/download-artifact@v4
+        with:
+          name: rpm-${{ matrix.dist }}
+          path: rpms
+
+      - name: Install lib+cli and run the entry points
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE/rpms":/rpms:ro \
+            "$IMAGE" \
+            bash -euxo pipefail -c '
+              dnf -y install epel-release || true
+              dnf -y install /rpms/*.rpm
+              univention-domain-join-cli --show-config --domain example.com --dc-ip 10.0.0.4
+              python3 -c "import univention_domain_join.utils.managed, univention_domain_join.cli, univention_domain_join.adopt"
+            '
+
+  # ---------------------------------------------------------------------------
   publish:
     name: publish apt repository
-    needs: [lint, build, install-smoke]
+    needs: [lint, build, install-smoke, build-rpm, install-smoke-rpm]
     runs-on: ubuntu-latest
     # Tags always publish; manual runs only when the publish input is set.
     if: >-
@@ -214,7 +303,7 @@ jobs:
       - name: Install publishing tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gnupg apt-utils git
+          sudo apt-get install -y --no-install-recommends gnupg apt-utils createrepo-c git
 
       - name: Restore existing gh-pages tree
         env:
@@ -250,6 +339,30 @@ jobs:
           DISTS: ${{ steps.dists.outputs.DISTS }}
         run: |
           sh packaging/publish-apt-repo.sh
+
+      - name: Publish dnf repository (rpm)
+        env:
+          GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          OUT_DIR: ${{ github.workspace }}/artifacts
+          REPO_DIR: ${{ github.workspace }}/public
+          ELVERS: el9 el10
+        run: |
+          set -eu
+          # RPM artifacts arrive as artifacts/rpm-<elver>/; move to artifacts/<elver>/
+          # so the publisher finds them per el version.
+          shopt -s nullglob
+          for dir in artifacts/rpm-*; do
+            elver="${dir#artifacts/rpm-}"
+            rm -rf "artifacts/$elver"
+            mv "$dir" "artifacts/$elver"
+          done
+          if [ -n "${GPG_KEY_ID}" ]; then
+            sh packaging/publish-rpm-repo.sh
+          else
+            echo "No GPG_KEY_ID; skipping signed dnf repo publish."
+          fi
 
       - name: Build keyring bootstrap package
         env:

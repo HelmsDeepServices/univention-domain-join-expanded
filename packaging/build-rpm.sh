@@ -7,7 +7,14 @@ set -eu
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 SPEC="$ROOT/packaging/rpm/univention-domain-join-expanded.spec"
-OUT_DIR="${OUT_DIR:-$ROOT/out}"
+OUT_ROOT="${OUT_DIR:-$ROOT/out}"
+# When DIST is set (e.g. el9, el10) artifacts go to out/<DIST>/ so the repository
+# publisher can find them per el version. Otherwise they go to out/rpm/.
+if [ -n "${DIST:-}" ]; then
+    OUT_DIR="$OUT_ROOT/$DIST"
+else
+    OUT_DIR="$OUT_ROOT/rpm"
+fi
 
 VERSION="$(awk '/^Version:/ {print $2; exit}' "$SPEC")"
 NAME="univention-domain-join-expanded"
@@ -29,6 +36,6 @@ tar -C "$WORK" -czf "$TOPDIR/SOURCES/$NAME-$VERSION.tar.gz" "$NAME-$VERSION"
 cp "$SPEC" "$TOPDIR/SPECS/"
 
 rpmbuild -ba "$TOPDIR/SPECS/$(basename "$SPEC")"
-mkdir -p "$OUT_DIR/rpm"
-find "$TOPDIR/RPMS" -name '*.rpm' -exec cp {} "$OUT_DIR/rpm/" \;
-echo "Built RPMs into $OUT_DIR/rpm"
+mkdir -p "$OUT_DIR"
+find "$TOPDIR/RPMS" -name '*.rpm' -exec cp {} "$OUT_DIR/" \;
+echo "Built RPMs into $OUT_DIR"

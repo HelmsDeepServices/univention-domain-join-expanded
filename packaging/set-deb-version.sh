@@ -89,4 +89,18 @@ if os.path.isfile(setup_cfg):
         print('set-deb-version: set setup.cfg version to %s' % plain_version)
     else:
         print('set-deb-version: warning: no version line in setup.cfg', file=sys.stderr)
+
+# Stamp the RPM spec's Version as well, so `dnf upgrade` sees a newer build. The
+# RPM epoch is a separate Epoch: tag, so only the Version: field is updated.
+spec = os.path.join(root, 'packaging', 'rpm', 'univention-domain-join-expanded.spec')
+if os.path.isfile(spec):
+    with open(spec, encoding='utf-8') as handle:
+        text = handle.read()
+    new_text, count = re.subn(r'(?m)^Version:\s+.*$', 'Version:        %s' % plain_version, text, count=1)
+    if count:
+        with open(spec, 'w', encoding='utf-8') as handle:
+            handle.write(new_text)
+        print('set-deb-version: set RPM spec Version to %s' % plain_version)
+    else:
+        print('set-deb-version: warning: no Version: line in RPM spec', file=sys.stderr)
 PY

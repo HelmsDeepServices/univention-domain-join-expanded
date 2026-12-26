@@ -12,9 +12,9 @@ URL:            https://github.com/HelmsDeepServices/univention-domain-join-expa
 Source0:        %{srcname}-%{version}.tar.gz
 BuildArch:      noarch
 BuildRequires:  python3-devel
+BuildRequires:  python3-setuptools
+BuildRequires:  python3-wheel
 Requires:       python3
-Requires:       python3-dns
-Requires:       python3-netifaces
 
 %description
 Config-driven, idempotent assistant for joining Linux clients into a
@@ -27,12 +27,16 @@ Obsoletes:      python3-univention-domain-join < 1.0
 Conflicts:      python3-univention-domain-join
 
 %description -n python3-univention-domain-join-expanded
-The join engine, configuration/state schema and command line interface.
+The join engine, configuration/state schema and command line interface. The
+engine uses only the Python standard library.
 
 %package -n univention-domain-join-expanded-cli
 Summary:        Join a Linux client into an UCS domain (command line)
 Requires:       python3-univention-domain-join-expanded = %{epoch}:%{version}-%{release}
-Requires:       sssd sssd-ldap sssd-krb5 krb5-workstation sshpass chrony
+Requires:       sssd sssd-common sssd-ldap sssd-krb5 sssd-tools
+Requires:       authselect oddjob-mkhomedir
+Requires:       krb5-workstation openldap-clients
+Requires:       sshpass chrony wget sudo
 Provides:       univention-domain-join-cli
 Obsoletes:      univention-domain-join-cli < 1.0
 Conflicts:      univention-domain-join-cli
@@ -70,6 +74,10 @@ Dialog/whiptail based text user interface.
 
 %install
 %py3_install
+# The console_scripts entry points declared in setup.cfg are installed to
+# %{_bindir} by %py3_install; strip them and ship explicit launchers instead so
+# the wrapper subpackages own the binaries (same split as the .deb packages).
+rm -f %{buildroot}%{_bindir}/univention-domain-join*
 install -d %{buildroot}%{_bindir}
 printf '#!/bin/sh\nexec python3 -m univention_domain_join.cli "$@"\n' > %{buildroot}%{_bindir}/univention-domain-join-cli
 printf '#!/bin/sh\nexec python3 -m univention_domain_join.tui "$@"\n' > %{buildroot}%{_bindir}/univention-domain-join-tui
@@ -81,7 +89,11 @@ install -m 0644 univention-domain-join.svg %{buildroot}%{_datadir}/pixmaps/
 install -m 0644 com.univention.univention-domain-join.policy %{buildroot}%{_datadir}/polkit-1/actions/
 
 %files -n python3-univention-domain-join-expanded
+# Glob the package directory and the dist-info/egg-info so the metadata is owned
+# (an unowned dist-info/egg-info makes rpmbuild fail with 'installed but
+# unpackaged files').
 %{python3_sitelib}/univention_domain_join
+%{python3_sitelib}/univention_domain_join_expanded-*
 
 %files -n univention-domain-join-expanded-cli
 %{_bindir}/univention-domain-join-cli
