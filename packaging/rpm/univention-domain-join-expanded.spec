@@ -73,15 +73,9 @@ Dialog/whiptail based text user interface.
 
 %install
 %py3_install
-# The console_scripts entry points declared in setup.cfg are installed to
-# %{_bindir} by %py3_install; strip them and ship explicit launchers instead so
-# the wrapper subpackages own the binaries (same split as the .deb packages).
-rm -f %{buildroot}%{_bindir}/univention-domain-join*
-install -d %{buildroot}%{_bindir}
-printf '#!/bin/sh\nexec python3 -m univention_domain_join.cli "$@"\n' > %{buildroot}%{_bindir}/univention-domain-join-cli
-printf '#!/bin/sh\nexec python3 -m univention_domain_join.tui "$@"\n' > %{buildroot}%{_bindir}/univention-domain-join-tui
-printf '#!/bin/sh\nexec python3 -m univention_domain_join.gui "$@"\n' > %{buildroot}%{_bindir}/univention-domain-join
-chmod 0755 %{buildroot}%{_bindir}/univention-domain-join*
+# %py3_install already creates the univention-domain-join{,-cli,-tui} launchers
+# from the console_scripts entry points in setup.cfg; the wrapper subpackages
+# list them in %files. Only the desktop assets need installing here.
 install -d %{buildroot}%{_datadir}/applications %{buildroot}%{_datadir}/pixmaps %{buildroot}%{_datadir}/polkit-1/actions
 install -m 0644 univention-domain-join.desktop %{buildroot}%{_datadir}/applications/
 install -m 0644 univention-domain-join.svg %{buildroot}%{_datadir}/pixmaps/
@@ -107,5 +101,5 @@ install -m 0644 com.univention.univention-domain-join.policy %{buildroot}%{_data
 %{_datadir}/polkit-1/actions/com.univention.univention-domain-join.policy
 
 %changelog
-* Thu Dec 25 2026 Univention GmbH <packages@univention.de> - 1:1.0.0-1
+* Fri Dec 25 2026 Univention GmbH <packages@univention.de> - 1:1.0.0-1
 - Initial config-driven, idempotent rewrite.
