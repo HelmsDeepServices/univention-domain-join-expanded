@@ -1,24 +1,24 @@
 Architectures: amd64
 Codename: resolute
 Components: main
-Date: Sat, 26 Dec 2026 03:51:23 +0000
+Date: Sat, 26 Dec 2026 04:39:23 +0000
 Description: Univention Domain Join Expanded packages for resolute
 Label: univention-domain-join-expanded
 Origin: Univention Domain Join Expanded
 Suite: resolute
 MD5Sum:
- df73081b5d4886ef15b4606cf19a25a3              257 Release
- cbd0cdcdb8f83c0717a814ac39ca247d            12820 main/binary-amd64/Packages
- 59bcc1f1b82c7a2e7bc87e9d85fcfdcb             3139 main/binary-amd64/Packages.gz
+ fa0dbfad2ac84442bc9e8830ac327beb              257 Release
+ caa28f6183ee3b67ba228fd420ab7e43            17085 main/binary-amd64/Packages
+ 8982193cdb0a45cde5c4cae6e0cf6fca             3884 main/binary-amd64/Packages.gz
 SHA1:
- 11b226ed6db47a94fe5500b8b4518a4ecd09c4a9              257 Release
- 40ab6e0538a2b6ee6cdc11e8b8d84870b6cf5bd7            12820 main/binary-amd64/Packages
- e76380934be1fc448f0215e39913838cef4dd8f2             3139 main/binary-amd64/Packages.gz
+ 2e7dcf504a9f9096c1f2e58799321743c7d293e7              257 Release
+ 1c9dd03657e45f07df136e667ed17f0fb3815977            17085 main/binary-amd64/Packages
+ 9d8be060b43d2b426975ae345c7ee764e76b78c7             3884 main/binary-amd64/Packages.gz
 SHA256:
- 8ea821f0bc789f87b6be1c6dda1f00f7f1dff8604055df8519a09bcb54024d92              257 Release
- 18f4cec6a8c81b6df52adc0dfc90c98f286584342821d673b17f4cdd593b53b6            12820 main/binary-amd64/Packages
- f41e9326bf1677094f72ea84f614843cfe7416abe49b83fd02886c3ea26d4705             3139 main/binary-amd64/Packages.gz
+ d48e91007dec072afe11b7b0549dc3ba6ff45179e29f280d4067ef5dc2f517ad              257 Release
+ 94266459b5b9fff08a23f620626dcebac9c4398e2a448b251815180dac57cfcb            17085 main/binary-amd64/Packages
+ 7f862ab925776d5151a14f19290ed1bc3d025de9b98da5a1b18714757c2069c3             3884 main/binary-amd64/Packages.gz
 SHA512:
- 67eb3f45475a81692c891194e6733a2fd91c1d6e3d0c52c3f8266f929834c3e1fb6681e7237085ae8efe67d0089c26049268496c48b2a5784c3d2cc8698960ec              257 Release
- 0e9062931841f51a57c11add4634f5d48f3ae8c19c0a663d859cb23728f399f88d356c3e933bc1aa3cbbaa628670d117e4a0d99ab7aa0257f510df18712bcfec            12820 main/binary-amd64/Packages
- 3b3f9541bb13af03a517e1e6416ce5449b320c5cf15e88fed93248352fc86f8acf493a44d6ef96bdd82973cad1eea465a4aa967fbf78251a021815a0637bda6e             3139 main/binary-amd64/Packages.gz
+ 951d22c972c309230e550b0fc768a87e5412ebe9d813b3c792514dea449c8fce44164a8b75768572c8f9bf08f5d5ca302252377e27e12b47b2399ad5e18bc898              257 Release
+ 0d47819e11289a21248c3eee6f1cf721e8f67ea7decd0ee1262239589cf5d45cf5f6b954e17f3404e4e8e6a884103632d8ccd7fb3b57e9728a2c2b9de1d0648b            17085 main/binary-amd64/Packages
+ cbc5856af7d8283bcee2918826270d58b3336ed9e7a0a060542d5c9c528e0842c7dcb7bc7b9842c82104a285c8a5cd37c76ee23852529147e59705a5636023f4             3884 main/binary-amd64/Packages.gz
