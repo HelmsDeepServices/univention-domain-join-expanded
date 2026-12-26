@@ -208,6 +208,29 @@ Replace `bookworm` with `trixie` on Debian 13. For an unsigned repository (no
 `GPG_KEY_ID` configured) use `[trusted=yes]` instead of `signed-by=...` for local
 testing only.
 
+### Rocky / RHEL (dnf)
+
+The pipeline also publishes a signed dnf repository under `rpm/<elver>/`
+(`el9`, `el10`). Add it on a Rocky/RHEL host:
+
+```sh
+base=https://<owner>.github.io/univention-domain-join-expanded
+sudo rpm --import "$base/rpm/domain-join-expanded.asc"
+sudo tee /etc/yum.repos.d/domain-join-expanded.repo >/dev/null <<EOF
+[domain-join-expanded]
+name=Univention Domain Join Expanded
+baseurl=$base/rpm/el9
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=$base/rpm/domain-join-expanded.asc
+EOF
+sudo dnf install univention-domain-join-expanded-cli
+```
+
+Use `rpm/el10` on Rocky/RHEL 10. The RPMs need no EPEL: the engine uses only the
+Python standard library.
+
 ## Verifying a publish
 
 ```sh
@@ -224,19 +247,21 @@ forces a refetch. GitHub Pages also takes about a minute to redeploy after a pus
 
 These are known gaps, tracked for later work; nothing here is claimed to work yet:
 
-- **RPM/RHEL and Fedora packaging** — `packaging/rpm/univention-domain-join-expanded.spec`
-  exists but has never been built or published; there is no dnf repository.
-- **Ubuntu packages** — Ubuntu is not in the build/publish matrix yet (only
-  Debian codenames are). The per-distro dependency names in the `.deb` control
-  files (e.g. `ntpsec-ntpdate`, `heimdal-clients`) are Debian-specific.
+- **RPM/RHEL** — the spec, `build-rpm` and `install-smoke-rpm` CI jobs (Rocky 9
+  and 10), and the signed dnf repo publisher (`packaging/publish-rpm-repo.sh`)
+  are in place, but the RPMs have **not been built or validated on a real Rocky
+  machine yet**. The `install-smoke-rpm` job installs them in `rockylinux:9`/`:10`;
+  a real join is still to be tested (see the Rocky test plan).
+- **Fedora** — not in the RPM matrix yet.
 - **GUI validation** — the Qt GUI is packaged and intended to run unprivileged
   through `pkexec`, but has not been launched/tested.
 - **Official-package replacement** — the `Provides`/`Conflicts`/`Replaces`/
   `Breaks` + epoch metadata now replaces the whole official set atomically (see
   above), but this has not been exercised in a live upgrade from the official
   packages yet.
-- **Repository retention/GC** — old `.deb`s are never pruned; the `pool/` grows
-  unbounded and every publish rewrites `Packages` over the full history.
+- **Repository retention/GC** — old `.deb`/`.rpm` files are never pruned; the
+  pools grow unbounded and every publish regenerates the metadata over the full
+  history.
 
 Done and shipped:
 
