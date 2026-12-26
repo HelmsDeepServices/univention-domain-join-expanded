@@ -236,7 +236,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         userinfo_logger.info(
             'Adopted the existing domain join (machine DN %s).', state.machine_dn or '(unknown)'
         )
-        userinfo_logger.info('Wrote %s and the state file; run --check to confirm convergence.', config_target)
+        userinfo_logger.info(
+            'Wrote %s and the state file. If this machine was joined by an older '
+            'version, run a normal apply (without --check) to converge the detected '
+            'legacy layout, then --check should report no drift.', config_target,
+        )
         return OK
 
     if args.save_config:

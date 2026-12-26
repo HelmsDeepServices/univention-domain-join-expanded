@@ -175,8 +175,11 @@ class SssdConfigurator(ConflictChecker):
             if line.strip().startswith('sudoers:'):
                 found = True
                 services = line.split(':', 1)[1].split()
-                if 'sss' not in services:
-                    services.append('sss')
+                # Leave an already-correct line untouched to avoid churn on spacing.
+                if 'sss' in services:
+                    result.append(line)
+                    continue
+                services.append('sss')
                 if 'files' in services:
                     services.remove('files')
                 services.insert(0, 'files')

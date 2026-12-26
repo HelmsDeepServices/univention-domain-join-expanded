@@ -203,3 +203,10 @@ def test_state_round_trip(tmp_path):
     assert loaded.machine_dn == original.machine_dn
     assert loaded.is_samba_dc is True
     assert loaded.joined is True
+
+
+def test_nsswitch_sudoers_no_churn_when_already_correct():
+    # A line that already has sss (even with unusual spacing) must not be rewritten.
+    configurator = SssdConfigurator()
+    src = 'passwd: files systemd sss\nsudoers: files  sss\n'
+    assert configurator._updated_sudoers_line(src) == src
