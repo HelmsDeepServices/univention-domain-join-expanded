@@ -64,7 +64,7 @@ Univention Domain Join Expanded supports the following Linux distributions:
 - `debian13`
   - Debian 13 („Trixie“))
   - Debian 13 LXC (Proxmox)
-  - Proxmox VE 7
+  - Proxmox VE 9
 - `debian12`
   - Debian 12 („Bookworm“))
   - Debian 12 LXC (Proxmox)
@@ -84,7 +84,6 @@ but can be skipped by setting `configure_login_manager = false` (or passing
 
 # Limitations:
 
-- The CLI and TUI (`univention-domain-join-cli` and `univention-domain-join-tui`) are tested end to end on Debian 12 and 13 (install, join, `--check`, reboot, in-place `apt upgrade`).
 - The GUI has been reworked to run unprivileged and call the CLI through `pkexec`. It is packaged and **intended** to work, but has **not** been tested (not on any desktop environment). The TUI (`univention-domain-join-tui`, using `dialog`) is the recommended interactive front end on servers.
 - Packages and a self-hosted apt repository are built from this repository by GitHub Actions and published to GitHub Pages; see [doc/packaging.md](doc/packaging.md). The release pipeline currently covers **Debian only** (bookworm, trixie); RPM/RHEL and Ubuntu packages are planned. A Python venv install is still supported, see below.
 - Installing these packages is **intended** to replace the official `univention-domain-join` packages (via `Provides`/`Conflicts`/`Replaces` and a higher epoch), but replacement-over-official has **not** been tested in a live upgrade.
