@@ -292,12 +292,21 @@ def test_check_modes_clean_when_mode_correct(tmp_path):
     assert files.changed is False
 
 
-def test_write_file_records_explicit_mode(tmp_path):
+def test_write_file_enforces_mode_on_write(tmp_path):
     path = tmp_path / 'machine.secret'
     files = managed.ManagedFiles()
     files.write_file(str(path), 'secret', mode=0o400)
     assert (os.stat(path).st_mode & 0o777) == 0o400
-    # A later check with the same intended mode is clean.
-    again = managed.ManagedFiles(check_only=True)
-    again.write_file(str(path), 'secret', mode=0o400)
-    assert again.check_modes() is False
+
+
+def test_owned_files_are_not_mode_checked(tmp_path):
+    # Owned files (sssd.conf, krb5.conf, ...) may legitimately be set to 0640 by
+    # external tooling; --check must not flag that as drift.
+    path = tmp_path / 'sssd.conf'
+    files = managed.ManagedFiles()
+    files.write_file(str(path), 'conf', mode=0o600)
+    os.chmod(path, 0o640)  # e.g. the package or admin tightened it
+    check = managed.ManagedFiles(check_only=True)
+    check.write_file(str(path), 'conf', mode=0o600)
+    assert check.check_modes() is False
+    assert check.changed is False

@@ -289,7 +289,6 @@ class ManagedFiles:
         and re-checked by ``check_modes``.
         """
         self._record_entry('file', path, backup=backup)
-        self.want_mode(path, mode)
         existing = read(path)
         if existing == content:
             return False
@@ -371,7 +370,6 @@ class ManagedFiles:
     ) -> bool:
         """Copy *source* to *destination* unless the content already matches."""
         self._record_entry('file', destination, backup=backup or destination)
-        self.want_mode(destination, mode)
         try:
             with open(source, 'rb') as handle:
                 wanted = handle.read()
