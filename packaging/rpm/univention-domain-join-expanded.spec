@@ -47,7 +47,7 @@ Non-interactive command line tool driven by a configuration file.
 Summary:        Join a Linux client into an UCS domain (graphical user interface)
 Requires:       python3-univention-domain-join-expanded = %{epoch}:%{version}-%{release}
 Requires:       univention-domain-join-expanded-cli = %{epoch}:%{version}-%{release}
-Requires:       python3-pyqt5 polkit
+Requires:       python3-qt5 polkit
 Provides:       univention-domain-join
 Obsoletes:      univention-domain-join < 1.0
 Conflicts:      univention-domain-join

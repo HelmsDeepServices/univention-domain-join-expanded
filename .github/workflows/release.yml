@@ -253,7 +253,10 @@ jobs:
             "$IMAGE" \
             bash -euxo pipefail -c '
               dnf -y install epel-release || true
-              dnf -y install /rpms/*.rpm
+              # Install only the engine + CLI (like the deb smoke); the GUI needs
+              # a desktop + Qt and the TUI needs dialog, which are not the point of
+              # this dependency-resolution check.
+              dnf -y install /rpms/python3-univention-domain-join-expanded-*.rpm /rpms/univention-domain-join-expanded-cli-*.rpm
               univention-domain-join-cli --show-config --domain example.com --dc-ip 10.0.0.4
               python3 -c "import univention_domain_join.utils.managed, univention_domain_join.cli, univention_domain_join.adopt"
             '
