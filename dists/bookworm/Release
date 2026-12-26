@@ -1,24 +1,24 @@
 Architectures: amd64
 Codename: bookworm
 Components: main
-Date: Sat, 26 Dec 2026 02:50:40 +0000
+Date: Sat, 26 Dec 2026 03:51:20 +0000
 Description: Univention Domain Join Expanded packages for bookworm
 Label: univention-domain-join-expanded
 Origin: Univention Domain Join Expanded
 Suite: bookworm
 MD5Sum:
- 29b54de5da9e8690abd0544076a79ca2              257 Release
- c85e92e7ebb729f32f93b1b649824397            42115 main/binary-amd64/Packages
- 539789d3a195ae455bbc897c3afb2c34             8399 main/binary-amd64/Packages.gz
+ e95ce4c5405461bf163865d21cc4276a              257 Release
+ 571d1a4aa9135dbacc2de7b65a2de0ed            46380 main/binary-amd64/Packages
+ 55a3a777dcbd43b3d99fa388d3214bb3             9155 main/binary-amd64/Packages.gz
 SHA1:
- 98a08e25917d82672bc7b3972a4d0d644e8e2d05              257 Release
- 89a32b57e6f7b2c326a2160fc09a30e88d0f8f7e            42115 main/binary-amd64/Packages
- 9efa7003cf68f337e851675fbc4588852e0ce0a9             8399 main/binary-amd64/Packages.gz
+ df7e675a870c3b1c2f2d6ab84ac2d6969e220daf              257 Release
+ 3e30ce6c8e779afe00747cdaf1e65b5906c8b88c            46380 main/binary-amd64/Packages
+ 152199f7666892057c2a90e28bfc3c8bd8141dc8             9155 main/binary-amd64/Packages.gz
 SHA256:
- 3efcbb6a69fb1bcbee395033b743f65f3e3495a7ef2e8779b83b03ada642975f              257 Release
- e3e525ef733d2c216a50bed622d2695292912be41bafc7a06b09e6e129a58b57            42115 main/binary-amd64/Packages
- d8165f7bac1d88577767ff9bc02e3879d6ed174456f64414dcd52528cf99f926             8399 main/binary-amd64/Packages.gz
+ 7313d96e62bef7cc91534758d201aa1c835b87c952252f648201406d2b34ccd4              257 Release
+ ccd06deefd5f9514342255cac0aaf7f7e2f529829278ac7eb9f0a43f75ba089f            46380 main/binary-amd64/Packages
+ c8a59b900bfbebbb35c50370cc87e6c9bbaf89ebae750f39d62324535dca7625             9155 main/binary-amd64/Packages.gz
 SHA512:
- 69ee044d8fe84c70d39e83376db80fdefd6198a9ed82e3278aa11bf9ffd22c4bdfc3cdefd5e4e4f785395477edfe0de33078de3396193f24243564c08211b49b              257 Release
- 7878a741b20c2a534db68275ee47fe95d53a18d1a62d6e19248d6866541451f4b5090b95e42dd285d4305e1dd4e07fc91ca8666f97e490f81932fa1be6a3b5cc            42115 main/binary-amd64/Packages
- 03965010dd4a185652cc77af8020cff746a1324d88299d4da8856ec7e179cb627953a7e9a71d1353450edee215be96d88becc92aa7257c4e3c3eed7bafed8c1a             8399 main/binary-amd64/Packages.gz
+ 573b54f6c82c4923cde6713a3c6d7550556a3f930655614d1c05e3b759ab4af8ae58b6ea73a2721190edeebd09d69520475e53aeaa05b50208f48b7721d6c116              257 Release
+ cad701c7293abd960e42442d78f8463a060a275de66ddb417d9dc91448195dca36ef2e21988329b7ed5750c4117a589b23cb6608a9e4cede8738266fcaf89e27            46380 main/binary-amd64/Packages
+ 98e98fdc237ca957efeafd035ff6ec3d6430bb3d289ae1d47767b40bebe0e3eb49d6b8a6cbf01df6ab44ba48803ced563dc75918eb9b633df272b2c4bcb4bd7c             9155 main/binary-amd64/Packages.gz
