@@ -68,10 +68,16 @@ class PamConfigurator(ConflictChecker):
                 self.group_conf_line(),
                 description='Add groups to /etc/security/group.conf',
             )
+            # Do NOT inject pam_sss into /etc/pam.d/sudo: common-auth already
+            # contains "pam_sss use_first_pass" (from the sss pam-config profile),
+            # and adding a second pam_sss stack made sudo prompt twice for local
+            # users (our copy lacks use_first_pass and prompts before falling
+            # through to common-auth's pam_unix). Strip any previously injected
+            # block so upgraded machines stop double-prompting.
             context.files.rewrite(
                 SUDO_PAM,
-                self._sudo_pam_with_sss,
-                description='Configure sudo PAM for domain users',
+                self._sudo_pam_without_sss,
+                description='Remove redundant pam_sss from sudo PAM',
             )
         if not context.read_only:
             self.update_pam()
@@ -99,31 +105,24 @@ class PamConfigurator(ConflictChecker):
     def group_conf_line(self) -> str:
         return '*;*;*;Al0000-2400;audio,cdrom,dialout,floppy,plugdev,adm'
 
-    def _sudo_pam_with_sss(self, content: str) -> str:
-        if 'pam_sss' in content:
-            return content
-        lines = [line for line in content.splitlines(keepends=True)]
-        deduped = []
-        seen_includes = set()
-        for line in lines:
+    def _sudo_pam_without_sss(self, content: str) -> str:
+        """Remove any pam_sss lines the tool previously injected into sudo PAM.
+
+        common-auth already provides pam_sss (with use_first_pass); a duplicate
+        stack in /etc/pam.d/sudo made sudo prompt twice for local users. This
+        strips the injected lines so upgraded machines converge.
+        """
+        kept = []
+        for line in content.splitlines(keepends=True):
             stripped = line.strip()
-            if stripped.startswith('@include'):
-                if stripped in seen_includes:
-                    continue
-                seen_includes.add(stripped)
-            deduped.append(line)
-        sssd_lines = (
-            'auth    sufficient pam_sss.so\n'
-            'account sufficient pam_sss.so\n'
-            'session sufficient pam_sss.so\n'
-        )
-        insert_index = len(deduped)
-        for index, line in enumerate(deduped):
-            if line.strip().startswith('@include'):
-                insert_index = index
-                break
-        deduped.insert(insert_index, sssd_lines)
-        return ''.join(deduped)
+            if stripped.startswith('auth') and 'pam_sss.so' in stripped and 'use_first_pass' not in stripped:
+                continue
+            if stripped.startswith('account') and 'pam_sss.so' in stripped:
+                continue
+            if stripped.startswith('session') and 'pam_sss.so' in stripped:
+                continue
+            kept.append(line)
+        return ''.join(kept)
 
     def update_pam(self) -> None:
         userinfo_logger.info('Updating PAM')

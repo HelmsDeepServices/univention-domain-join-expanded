@@ -9,6 +9,7 @@ schema and then hands off to the CLI through ``sudo``. It never performs any
 privileged work itself.
 """
 
+import logging
 import os
 import shlex
 import shutil
@@ -179,14 +180,20 @@ def prompt_target(dialog: Dialog, config: JoinConfig) -> Optional[JoinConfig]:
     value = value.strip()
     if not value:
         return config
-    if value[0].isdigit() or ':' in value:
-        # An IP/hostname: update the DC address but keep any configured domain.
+    # Classify the input. An IP address (v4 "1.2.3.4" or anything containing a
+    # colon, i.e. IPv6) is a DC address; everything else is treated as a domain
+    # name. This keeps the DC address when only the IP changes.
+    is_address = value[0].isdigit() or ':' in value
+    if is_address:
         config.dc_ip = value
     else:
         # A domain name: update the domain and clear the DC address so it is
         # resolved from the (possibly new) domain.
         config.domain = value
         config.dc_ip = ''
+    logging.getLogger('debugging').debug(
+        'prompt_target: input=%r -> dc_ip=%r domain=%r', value, config.dc_ip, config.domain
+    )
     return config
 
 

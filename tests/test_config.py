@@ -89,3 +89,13 @@ def test_overrides_only_apply_explicit_values():
 def test_absolute_logfile_required():
     with pytest.raises(config.ConfigError):
         config.JoinConfig(domain='example.com', logfile='relative.log').validate()
+
+
+def test_admin_username_is_not_persisted(tmp_path):
+    path = str(tmp_path / 'config.ini')
+    config.save(config.JoinConfig(domain='example.com', admin_username='customadmin'), path)
+    text = open(path).read()
+    assert 'customadmin' not in text
+    assert 'admin_username' not in text
+    # A freshly loaded config defaults to Administrator.
+    assert config.load(path).admin_username == 'Administrator'

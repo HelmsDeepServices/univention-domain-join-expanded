@@ -88,8 +88,8 @@ def _validate(config: JoinConfig) -> List[str]:
         errors.append('either a domain or a DC address must be configured')
     if config.domain and not _looks_like_domain(config.domain):
         errors.append('domain %r is not a valid DNS domain name' % (config.domain,))
-    if config.admin_username is not None and config.admin_username.strip() == '':
-        errors.append('admin_username must not be empty')
+    if not config.admin_username or config.admin_username.strip() == '':
+        config.admin_username = 'Administrator'
     if config.login_filter:
         if not _balanced_parens(config.login_filter):
             errors.append('login_filter has unbalanced parentheses')
@@ -229,7 +229,6 @@ def _dict_to_parser(config: JoinConfig) -> configparser.ConfigParser:
     parser[SECTION_DOMAIN] = {
         'domain': config.domain,
         'dc': config.dc_ip,
-        'admin_username': config.admin_username or '',
     }
     parser[SECTION_FEATURES] = {
         'configure_login_manager': _bool(config.configure_login_manager),
@@ -254,7 +253,10 @@ def _parser_to_dict(parser: configparser.ConfigParser) -> Dict[str, Any]:
     if parser.has_section(SECTION_DOMAIN):
         data['domain'] = parser.get(SECTION_DOMAIN, 'domain', fallback='')
         data['dc_ip'] = parser.get(SECTION_DOMAIN, 'dc', fallback='')
-        data['admin_username'] = parser.get(SECTION_DOMAIN, 'admin_username', fallback='Administrator')
+        # admin_username is intentionally not persisted; honour it only if an
+        # older file still carries it, otherwise the dataclass default applies.
+        if parser.has_option(SECTION_DOMAIN, 'admin_username'):
+            data['admin_username'] = parser.get(SECTION_DOMAIN, 'admin_username', fallback='Administrator') or 'Administrator'
     if parser.has_section(SECTION_FEATURES):
         section = parser[SECTION_FEATURES]
         # ``skip_login_manager`` and ``no_ntp_update`` are the historical,
