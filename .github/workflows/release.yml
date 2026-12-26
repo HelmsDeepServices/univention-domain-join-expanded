@@ -306,7 +306,7 @@ jobs:
       - name: Install publishing tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gnupg apt-utils createrepo-c git
+          sudo apt-get install -y --no-install-recommends gnupg apt-utils createrepo-c rpm git
 
       - name: Restore existing gh-pages tree
         env:

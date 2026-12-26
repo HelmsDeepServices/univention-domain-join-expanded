@@ -41,9 +41,20 @@ if [ -n "${GPG_PRIVATE_KEY:-}" ]; then
 fi
 
 GPG_OPTS="--batch --yes"
+RPM_SIGN_DEFINES=""
+PASSPHRASE_FILE=""
 if [ -n "${GPG_PASSPHRASE:-}" ]; then
     GPG_OPTS="$GPG_OPTS --pinentry-mode loopback --passphrase $GPG_PASSPHRASE"
+    # rpmsign is non-interactive only if we hand it the passphrase. Use a private
+    # temp file plus an overridden gpg sign command (works on rpm 4.14+, i.e.
+    # Rocky 8/9/10 and Ubuntu's rpm).
+    PASSPHRASE_FILE="$(mktemp)"
+    printf '%s' "$GPG_PASSPHRASE" > "$PASSPHRASE_FILE"
+    chmod 600 "$PASSPHRASE_FILE"
+    RPM_SIGN_DEFINES="--define __gpg_sign_cmd %{__gpg} gpg --batch --yes --no-verbose --pinentry-mode loopback --passphrase-file $PASSPHRASE_FILE --armor --detach-sign --output %{__signature_filename} %{__plaintext_filename}"
 fi
+cleanup() { [ -n "$PASSPHRASE_FILE" ] && rm -f "$PASSPHRASE_FILE"; }
+trap cleanup EXIT
 
 mkdir -p "$REPO_DIR"
 
@@ -65,7 +76,21 @@ for elver in $ELVERS; do
     packages="$REPO_DIR/rpm/$elver/Packages"
     mkdir -p "$packages"
     log "publishing $rpm_count package(s) for $elver"
-    cp "$src"/*.rpm "$packages"/
+
+    # Sign each RPM before publishing so `gpgcheck=1` clients accept them. Signing
+    # the package files is separate from signing repomd.xml (repo_gpgcheck): dnf
+    # verifies both. Signing is skipped only when no key is configured.
+    for rpm in "$src"/*.rpm; do
+        if [ -n "$GPG_KEY_ID" ]; then
+            if command -v rpmsign >/dev/null 2>&1; then
+                # shellcheck disable=SC2086
+                rpmsign --define "_gpg_name $GPG_KEY_ID" $RPM_SIGN_DEFINES --addsign "$rpm" >/dev/null
+            else
+                fail "rpmsign not found; install the 'rpm' package to sign RPMs"
+            fi
+        fi
+        cp "$rpm" "$packages/"
+    done
 
     createrepo_c --quiet --update "$REPO_DIR/rpm/$elver"
 
