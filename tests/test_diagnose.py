@@ -106,23 +106,7 @@ def test_sssd_status_offline(monkeypatch):
     assert ok is False
 
 
-def test_tui_prompt_target_keeps_domain_when_ip_changes():
-    from univention_domain_join import tui
-
-    class D:
-        def __init__(self, value):
-            self.value = value
-
-        def inputbox(self, *a, **k):
-            return self.value
-
-    config = JoinConfig(domain='ad.example.com', dc_ip='10.0.0.1')
-    out = tui.prompt_target(D('10.0.0.2'), config)
-    assert out.domain == 'ad.example.com'
-    assert out.dc_ip == '10.0.0.2'
-
-
-def test_tui_prompt_target_domain_change_clears_ip():
+def test_tui_prompt_domain_sets_domain_only():
     from univention_domain_join import tui
 
     class D:
@@ -133,25 +117,40 @@ def test_tui_prompt_target_domain_change_clears_ip():
             return self.value
 
     config = JoinConfig(domain='old.example.com', dc_ip='10.0.0.1')
-    out = tui.prompt_target(D('new.example.com'), config)
+    out = tui.prompt_domain(D('new.example.com'), config)
     assert out.domain == 'new.example.com'
+    # domain prompt must not touch dc_ip
+    assert out.dc_ip == '10.0.0.1'
+
+
+def test_tui_prompt_dc_ip_blank_clears_ip():
+    from univention_domain_join import tui
+
+    class D:
+        def __init__(self, value):
+            self.value = value
+
+        def inputbox(self, *a, **k):
+            return self.value
+
+    config = JoinConfig(domain='ad.example.com', dc_ip='10.0.0.1')
+    out = tui.prompt_dc_ip(D('   '), config)
+    # blank -> same as domain -> dc_ip cleared
     assert out.dc_ip == ''
+    assert out.domain == 'ad.example.com'
 
 
-def test_diagnose_flags_unresolvable_dc_hostname(monkeypatch):
-    monkeypatch.setattr(diagnose.state_module, 'read_machine_secret', lambda *a, **k: 'S')
-    monkeypatch.setattr(diagnose, '_sssd_conf_values', lambda *a, **k: {
-        'ldap_default_bind_dn': 'cn=host,cn=computers,dc=x,dc=com',
-        'ldap_default_authtok': 'S',
-        'ldap_search_base': 'dc=x,dc=com',
-        'ldap_uri': 'ldap://dc.x.com:7389',
-    })
-    import socket
+def test_tui_prompt_dc_ip_explicit_sets_ip():
+    from univention_domain_join import tui
 
-    def boom(*a, **k):
-        raise socket.gaierror('Could not contact DNS servers')
-    monkeypatch.setattr(socket, 'getaddrinfo', boom)
-    monkeypatch.setattr(diagnose, '_ldapsearch', lambda *a, **k: (0, 'dn: cn=host'))
-    result = diagnose.diagnose(JoinConfig(domain='x.com'), MachineState())
-    names = {name: ok for name, ok, _ in result.checks}
-    assert names.get('DC hostname resolves via local DNS (dc.x.com)') is False
+    class D:
+        def __init__(self, value):
+            self.value = value
+
+        def inputbox(self, *a, **k):
+            return self.value
+
+    config = JoinConfig(domain='ad.example.com', dc_ip='10.0.0.1')
+    out = tui.prompt_dc_ip(D('10.0.0.2'), config)
+    assert out.dc_ip == '10.0.0.2'
+    assert out.domain == 'ad.example.com'

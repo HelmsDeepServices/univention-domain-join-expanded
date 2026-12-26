@@ -170,30 +170,31 @@ def edit_features(dialog: Dialog, config: JoinConfig) -> Optional[JoinConfig]:
     return config
 
 
-def prompt_target(dialog: Dialog, config: JoinConfig) -> Optional[JoinConfig]:
+def prompt_domain(dialog: Dialog, config: JoinConfig) -> Optional[JoinConfig]:
     value = dialog.inputbox(
-        'Enter the UCS domain name or the IP address of the DC:',
-        default=config.dc_ip or config.domain,
+        'Enter the UCS domain name:',
+        default=config.domain,
+    )
+    if value is None:
+        return None
+    config.domain = value.strip()
+    logging.getLogger('debugging').debug('prompt_domain: domain=%r', config.domain)
+    return config
+
+
+def prompt_dc_ip(dialog: Dialog, config: JoinConfig) -> Optional[JoinConfig]:
+    value = dialog.inputbox(
+        'Enter the IP address or hostname of the DC if different from the domain '
+        '(leave blank to use the domain name):',
+        default=config.dc_ip,
     )
     if value is None:
         return None
     value = value.strip()
-    if not value:
-        return config
-    # Classify the input. An IP address (v4 "1.2.3.4" or anything containing a
-    # colon, i.e. IPv6) is a DC address; everything else is treated as a domain
-    # name. This keeps the DC address when only the IP changes.
-    is_address = value[0].isdigit() or ':' in value
-    if is_address:
-        config.dc_ip = value
-    else:
-        # A domain name: update the domain and clear the DC address so it is
-        # resolved from the (possibly new) domain.
-        config.domain = value
-        config.dc_ip = ''
-    logging.getLogger('debugging').debug(
-        'prompt_target: input=%r -> dc_ip=%r domain=%r', value, config.dc_ip, config.domain
-    )
+    # Blank means "same as the domain": clear dc_ip so the engine derives the DC
+    # address from the domain. Otherwise it is the explicit DC address.
+    config.dc_ip = value
+    logging.getLogger('debugging').debug('prompt_dc_ip: dc_ip=%r (domain=%r)', config.dc_ip, config.domain)
     return config
 
 
@@ -298,7 +299,11 @@ def main() -> int:
     config: JoinConfig = load_config(dialog)
 
     try:
-        new_config = prompt_target(dialog, config)
+        new_config = prompt_domain(dialog, config)
+        if new_config is None:
+            return 0
+        config = new_config
+        new_config = prompt_dc_ip(dialog, config)
         if new_config is None:
             return 0
         config = new_config
