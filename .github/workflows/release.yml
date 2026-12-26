@@ -72,10 +72,8 @@ jobs:
             image: ubuntu:22.04
           - dist: noble
             image: ubuntu:24.04
-          # resolute (Ubuntu 26.04) is not released yet; its codename/mirrors may
-          # not be stable. Enable once it ships:
-          # - dist: resolute
-          #   image: ubuntu:26.04
+          - dist: resolute
+            image: ubuntu:26.04
     steps:
       - uses: actions/checkout@v4
 
@@ -142,6 +140,8 @@ jobs:
             image: ubuntu:22.04
           - dist: noble
             image: ubuntu:24.04
+          - dist: resolute
+            image: ubuntu:26.04
     steps:
       - uses: actions/checkout@v4
 

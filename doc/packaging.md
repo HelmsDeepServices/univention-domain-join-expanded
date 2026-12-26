@@ -33,8 +33,7 @@ real packages (the official ones, at epoch 0), never our own GUI, which merely
 official GUI without breaking our own.
 
 > Scope: the release pipeline currently builds and publishes **Debian 12/13 and
-> Ubuntu 22.04/24.04** (Ubuntu 26.04 once released). RPM/RHEL publishing is still
-> to be added.
+> Ubuntu 22.04/24.04/26.04**. RPM/RHEL publishing is still to be added.
 
 > Tested vs intended: the **CLI** and **TUI** packages are tested end to end on
 > Debian 12/13 (install, join, `--check`, reboot, in-place `apt upgrade`). The
@@ -60,7 +59,7 @@ DIST=bookworm packaging/build-deb.sh lib   # -> out/bookworm/*.deb
 - **lint** — flake8, isort, mypy, pytest on every push and pull request.
 - **build** — builds all four packages for every distro in the build matrix
   (`bookworm`/debian:12, `trixie`/debian:13, `jammy`/ubuntu:22.04,
-  `noble`/ubuntu:24.04; `resolute`/ubuntu:26.04 once released) inside Docker,
+  `noble`/ubuntu:24.04, `resolute`/ubuntu:26.04) inside Docker,
   uploads `deb-<dist>` artifacts. The matrix is the single source of truth for
   which suites are built and published.
 - **install-smoke** — installs the built library + CLI in each distro image with

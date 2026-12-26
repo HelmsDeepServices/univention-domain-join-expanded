@@ -84,6 +84,7 @@ but can be skipped by setting `configure_login_manager = false` (or passing
 
 # Limitations:
 
+- Support for Ubuntu 22.04 is theoretically fully implemented, but I have not done testing myself since I have no remaining machines on that OS. Support for that platform in this tool is likely to be dropped in April 2027 when standard support for that OS ends. 
 - The GUI has been reworked to run unprivileged and call the CLI through `pkexec`. It is packaged and **intended** to work, but has **not** been tested (not on any desktop environment). The TUI (`univention-domain-join-tui`, using `dialog`) is the recommended interactive front end on servers.
 - Packages and a self-hosted apt repository are built from this repository by GitHub Actions and published to GitHub Pages; see [doc/packaging.md](doc/packaging.md). The release pipeline currently covers **Debian only** (bookworm, trixie); RPM/RHEL and Ubuntu packages are planned. A Python venv install is still supported, see below.
 - Installing these packages is **intended** to replace the official `univention-domain-join` packages (via `Provides`/`Conflicts`/`Replaces` and a higher epoch), but replacement-over-official has **not** been tested in a live upgrade.
