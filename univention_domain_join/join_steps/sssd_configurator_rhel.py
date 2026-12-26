@@ -140,8 +140,29 @@ class SssdConfigurator(ConflictChecker):
     def restart_sssd(self, context: JoinContext) -> None:
         if context.read_only:
             return
+        # Restarting on every apply can trip systemd's start rate limit and leave
+        # sssd failed; only restart when the configuration actually changed.
+        if SSSD_CONF not in context.files.changed_paths():
+            logging.getLogger('debugging').debug('sssd.conf unchanged; not restarting sssd')
+            return
         userinfo_logger.info('Restarting SSSD')
-        subprocess.check_output(['systemctl', 'restart', 'sssd'], stderr=subprocess.STDOUT)
+        try:
+            subprocess.check_output(['systemctl', 'restart', 'sssd'], stderr=subprocess.STDOUT)
+        except subprocess.CalledProcessError:
+            if self._sssd_is_active():
+                return
+            subprocess.call(['systemctl', 'reset-failed', 'sssd'], stderr=subprocess.DEVNULL)
+            subprocess.check_output(['systemctl', 'restart', 'sssd'], stderr=subprocess.STDOUT)
+
+    @staticmethod
+    def _sssd_is_active() -> bool:
+        try:
+            return subprocess.run(
+                ['systemctl', 'is-active', '--quiet', 'sssd'],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            ).returncode == 0
+        except (OSError, FileNotFoundError):
+            return False
 
     def nsswitch_sudoers_line(self) -> str:
         return 'sudoers: files sss'

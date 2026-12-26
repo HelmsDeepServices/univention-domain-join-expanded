@@ -91,7 +91,8 @@ class DebianJoiner(AbstractJoiner):
             return
         backup_dir = context.ensure_backup_dir()
         if context.force_ucs_dns:
-            self._load(self.dns_module, 'DnsConfigurator')(context).backup(context)
+            from univention_domain_join.join_steps.hosts_configurator import HostsConfigurator
+            HostsConfigurator().backup(context)
         self._ldap().backup(context)  # type: ignore[attr-defined]
         self._sssd().backup(context)  # type: ignore[attr-defined]
         self._pam().backup(context)  # type: ignore[attr-defined]
@@ -149,8 +150,9 @@ class DebianJoiner(AbstractJoiner):
     def _configure_dns(self, context: JoinContext) -> None:
         if not context.force_ucs_dns:
             return
-        userinfo_logger.info('Changing the network/DNS configuration as requested.')
-        self._load(self.dns_module, 'DnsConfigurator')(context).configure_dns(context)
+        userinfo_logger.info('Ensuring the UCS DC resolves (force_ucs_dns).')
+        from univention_domain_join.join_steps.hosts_configurator import HostsConfigurator
+        HostsConfigurator().ensure_dc_resolves(context)
 
     def _verify_dc_resolution(self, context: JoinContext) -> None:
         for name in (context.ldap_master, context.ldap_server_name):
@@ -265,10 +267,8 @@ class DebianJoiner(AbstractJoiner):
 
         if was('force_ucs_dns') and not context.force_ucs_dns:
             userinfo_logger.info('Reverting DNS changes (feature disabled).')
-            dns = self._load(self.dns_module, 'DnsConfigurator')(context)
-            revert = getattr(dns, 'revert_dns', None)
-            if revert is not None:
-                revert(context)
+            from univention_domain_join.join_steps.hosts_configurator import HostsConfigurator
+            HostsConfigurator().revert(context)
 
         if was('configure_login_manager') and context.skip_login_manager:
             self._login_manager().revert_login_manager(context)  # type: ignore[attr-defined]
