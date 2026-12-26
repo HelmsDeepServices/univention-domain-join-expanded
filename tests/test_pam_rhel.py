@@ -50,3 +50,29 @@ def test_dry_run_does_not_change(monkeypatch):
     monkeypatch.setattr(pam, '_run', lambda command, check=True: calls.append(command))
     pam.PamConfigurator().setup_pam(make_context(dry_run=True))
     assert calls == []
+
+
+def test_feature_supported_passes_profile_argument(monkeypatch):
+    seen = {}
+
+    class Result:
+        returncode = 0
+        stdout = b'with-mkhomedir\nwith-sudo\nwith-faillock\n'
+
+    def fake_run(command, check=True):
+        seen['cmd'] = command
+        return Result()
+
+    monkeypatch.setattr(pam, '_run', fake_run)
+    assert pam._feature_supported('with-mkhomedir') is True
+    # The profile id must be passed, otherwise authselect prints nothing.
+    assert seen['cmd'] == ['authselect', 'list-features', 'sssd']
+
+
+def test_feature_supported_false_for_unknown(monkeypatch):
+    class Result:
+        returncode = 0
+        stdout = b'with-mkhomedir\n'
+
+    monkeypatch.setattr(pam, '_run', lambda command, check=True: Result())
+    assert pam._feature_supported('with-sudo') is False

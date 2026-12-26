@@ -47,8 +47,10 @@ def _run(command: List[str], check: bool = True) -> subprocess.CompletedProcess:
 
 
 def _feature_supported(feature: str) -> bool:
+    # `authselect list-features` requires the profile id; without it the command
+    # errors out with "Missing option: Profile identifier." and prints nothing.
     try:
-        output = _run(['authselect', 'list-features'], check=False).stdout.decode('utf-8', 'replace')
+        output = _run(['authselect', 'list-features', AUTHSELECT_PROFILE], check=False).stdout.decode('utf-8', 'replace')
     except (OSError, FileNotFoundError):
         return False
     return feature in output.split()
