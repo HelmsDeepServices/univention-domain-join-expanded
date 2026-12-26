@@ -16,8 +16,6 @@ Architecture: all
 Depends:
  ${python3:Depends},
  ${misc:Depends},
- python3-dnspython | python3-dns,
- python3-netifaces,
 Description: Python modules used by univention-domain-join-expanded
  This package contains the join engine, the configuration/state schema and the
  command line interface of Univention Domain Join Expanded.

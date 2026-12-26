@@ -9,9 +9,8 @@ import subprocess
 from shutil import copyfile
 from typing import List, Tuple
 
-import dns.resolver
-
 from univention_domain_join.context import JoinContext
+from univention_domain_join.utils import dns_srv
 from univention_domain_join.utils.general import execute_as_root
 
 userinfo_logger = logging.getLogger('userinfo')
@@ -94,10 +93,7 @@ class DnsConfigurator(object):
         return ''.join(result)
 
     def check_if_dns_works(self) -> None:
-        resolver = dns.resolver.Resolver()
-        try:
-            resolver.resolve('_domaincontroller_master._tcp.%s.' % (self.domain,), 'SRV')
-        except dns.resolver.NXDOMAIN:
+        if not dns_srv.domain_has_ucs_srv(self.domain):
             userinfo_logger.critical(
                 'Setting up DNS did not work. Try removing any DNS settings in '
                 'the network-manager and give this tool the IP address of the DC master.'

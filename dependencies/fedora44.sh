@@ -4,7 +4,7 @@ cleanup=false
 
 while getopts "c" opt; do
     case "$opt" in
-        c) cleanup=true ;;
+    c) cleanup=true ;;
     esac
 done
 
@@ -12,8 +12,6 @@ if $cleanup; then
     echo "Cleaning Up Dependencies for *Fedora 44*"
     echo "Will remove packages below that are not dependencies of other installed packages:"
     echo "- python3"
-    echo "- python3-dns"
-    echo "- python3-netifaces"
     echo "- python3-setuptools"
     echo "- python3-pip"
     echo "- python3-wheel"
@@ -24,7 +22,7 @@ if $cleanup; then
     echo "- group: Development Tools"
     echo "WARNING: you may not want to run this on a machine you use for Python or C development. Verify each operation as script executes"
     read -r -p "Press [Enter] to continue..."
-    rpm -e python3 python3-dns python3-netifaces python3-pip git python3-setuptools python3-wheel python3-devel
+    rpm -e python3 python3-pip git python3-setuptools python3-wheel python3-devel
     dnf group remove "Development Tools"
     dnf config-manager --set-disabled crb
     dnf autoremove -y
@@ -37,7 +35,7 @@ else
     dnf clean all
     dnf update -y
     dnf groupinstall "Development Tools"
-    dnf install python3 sshpass krb5-workstation krb5-libs sssd sssd-tools sssd-ldap sssd-krb5 python3-dns python3-netifaces python3-pip git openldap openldap-clients python3-setuptools python3-wheel python3-devel wget oddjob-mkhomedir libsss-sudo
+    dnf install python3 sshpass krb5-workstation krb5-libs sssd sssd-tools sssd-ldap sssd-krb5 python3-pip git openldap openldap-clients python3-setuptools python3-wheel python3-devel wget oddjob-mkhomedir libsss-sudo
     dnf install chrony
     dnf install openssh-server
 fi

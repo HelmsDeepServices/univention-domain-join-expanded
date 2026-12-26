@@ -4,29 +4,14 @@
 
 import socket
 import subprocess
+from ipaddress import ip_address
 from typing import Iterable, List, Set
 
-import dns.resolver
-
-try:
-    import netifaces
-except ImportError:  # pragma: no cover - netifaces is an optional convenience
-    netifaces = None  # type: ignore[assignment]
-
-try:
-    from ipaddress import ip_address
-except ImportError:  # pragma: no cover - Python >= 3.3 always has ipaddress
-    ip_address = None  # type: ignore[assignment]
+from univention_domain_join.utils import dns_srv
 
 
 def get_master_ip_through_dns(domain: str) -> str:
-    resolver = dns.resolver.Resolver()
-    try:
-        response = resolver.resolve('_domaincontroller_master._tcp.%s.' % (domain,), 'SRV')
-        master_fqdn = response[0].target.canonicalize().split(1)[0].to_text()
-    except Exception:
-        return ""
-    return socket.gethostbyname(master_fqdn)
+    return dns_srv.master_ip(domain)
 
 
 def get_ucs_domainname() -> str:
@@ -103,8 +88,6 @@ def _get_nameservers_via_resolv_conf(path: str = '/etc/resolv.conf') -> Set[str]
 
 
 def is_only_ip(line: str) -> bool:
-    if ip_address is None:  # pragma: no cover
-        return False
     try:
         ip_address(line.strip())
         return True
@@ -113,40 +96,45 @@ def is_only_ip(line: str) -> bool:
 
 
 def get_all_ip_addresses() -> List[str]:
-    if netifaces is None:
+    """Return this host's non-loopback IP addresses.
+
+    Uses the standard library only: the addresses the hostname resolves to, plus
+    anything gleaned from ``ip addr`` when available. ``netifaces`` is no longer
+    required.
+    """
+    addresses: List[str] = []
+
+    def _add(value: str) -> None:
+        value = value.split('/', 1)[0]
+        if value and not value.startswith('127.') and value != '::1' and '%' not in value:
+            if value not in addresses:
+                addresses.append(value)
+
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None):
+            _add(str(info[4][0]))
+    except (socket.gaierror, UnicodeError, OSError):
+        pass
+
+    if not addresses:
+        for address in _ip_addr_addresses():
+            _add(address)
+    return addresses
+
+
+def _ip_addr_addresses() -> List[str]:
+    try:
+        output = subprocess.check_output(['ip', '-o', 'addr'], stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.CalledProcessError):
         return []
-    ip_addresses = []
-    for interface in netifaces.interfaces():
-        # Skip the loopback device.
-        if interface == 'lo':
-            continue
-        ip_addresses += get_ipv4_addresses(interface)
-        ip_addresses += get_ipv6_addresses(interface)
-    return ip_addresses
-
-
-def get_ipv4_addresses(interface: str) -> List[str]:
-    short_addresses: List[str] = []
-    if netifaces is None:
-        return short_addresses
-    if netifaces.AF_INET in netifaces.ifaddresses(interface):
-        ipv4_addresses = netifaces.ifaddresses(interface)[netifaces.AF_INET]
-        for ipv4_address in ipv4_addresses:
-            short_addresses.append(ipv4_address['addr'])
-    return short_addresses
-
-
-def get_ipv6_addresses(interface: str) -> List[str]:
-    short_addresses: List[str] = []
-    if netifaces is None:
-        return short_addresses
-    if netifaces.AF_INET6 in netifaces.ifaddresses(interface):
-        ipv6_addresses = netifaces.ifaddresses(interface)[netifaces.AF_INET6]
-        for ipv6_address in ipv6_addresses:
-            # Skip link-local addresses (see https://superuser.com/a/99753 ).
-            if '%' not in ipv6_address['addr']:
-                short_addresses.append(ipv6_address['addr'])
-    return short_addresses
+    addresses = []
+    for line in output.decode('utf-8', 'replace').splitlines():
+        # Format: "2: eth0    inet 10.0.0.5/24 brd ..." / "... inet6 fe80::1/64 ..."
+        parts = line.split()
+        for index, token in enumerate(parts):
+            if token in ('inet', 'inet6') and index + 1 < len(parts):
+                addresses.append(parts[index + 1])
+    return addresses
 
 
 def ips2name(addrs: Iterable[str]) -> str:
@@ -161,10 +149,9 @@ def ips2name(addrs: Iterable[str]) -> str:
 def get_ucs_domainname_from_fqdn(fqdn: str) -> str:
     try:
         domainname = fqdn.split('.', 1)[1]
-        # Check if the _domaincontroller_master._tcp record exists, to ensure
-        # that this is an UCS domain.
-        resolver = dns.resolver.Resolver()
-        resolver.resolve('_domaincontroller_master._tcp.%s' % (domainname,), 'SRV')
-    except Exception:
+    except IndexError:
         return ""
-    return domainname
+    # Ensure this is a UCS domain by checking for the DC master SRV record.
+    if dns_srv.domain_has_ucs_srv(domainname):
+        return domainname
+    return ""
