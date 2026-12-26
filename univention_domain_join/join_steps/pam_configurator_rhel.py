@@ -2,108 +2,96 @@
 # SPDX-FileCopyrightText: 2017-2025 Univention GmbH
 # SPDX-License-Identifier: AGPL-3.0-only
 
+"""PAM/authselect setup for the RHEL family.
+
+Rather than creating a custom authselect profile and hand-editing its
+``system-auth``/``password-auth`` (which is fragile and can corrupt the PAM stack
+so that even *local* password logins break), this uses the stock ``sssd`` profile
+plus authselect's own features:
+
+* ``with-mkhomedir`` - create home directories for domain users (oddjob),
+* ``with-sudo``      - let sudo read sudoers from SSSD.
+
+That keeps ``pam_unix`` (local users) intact and adds ``pam_sss`` (domain users) in
+the order authselect maintains, which is the supported configuration on
+RHEL/Rocky/AlmaLinux.
+"""
+
 import logging
 import os
 import subprocess
-from shutil import copyfile
+from typing import List
 
 from univention_domain_join.context import JoinContext
 from univention_domain_join.utils.general import execute_as_root
 
 userinfo_logger = logging.getLogger('userinfo')
 
-GROUP_CONF = '/etc/security/group.conf'
-AUTHSELECT_PROFILE = '/etc/authselect/custom/ucs-join'
+# authselect profile + features. with-sudo enables pam_sss for the sudo service;
+# with-mkhomedir creates home directories for domain users via oddjob.
+AUTHSELECT_PROFILE = 'sssd'
+AUTHSELECT_FEATURES = ('with-mkhomedir', 'with-sudo')
+# A custom profile written by an older version of this tool; switched away from.
+LEGACY_CUSTOM_PROFILE = 'custom/ucs-join'
 
 
-class ConflictChecker(object):
-    def group_conf_file_exists(self) -> bool:
-        if os.path.isfile(GROUP_CONF):
-            userinfo_logger.warn('Warning: %s already exists.', GROUP_CONF)
-            return True
+def _run(command: List[str], check: bool = True) -> subprocess.CompletedProcess:
+    logging.getLogger('debugging').debug('Running %r', command)
+    process = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if check and process.returncode != 0:
+        raise RuntimeError(
+            'The command %r failed: %s'
+            % (' '.join(command), process.stdout.decode('utf-8', 'replace').strip())
+        )
+    return process
+
+
+def _feature_supported(feature: str) -> bool:
+    try:
+        output = _run(['authselect', 'list-features'], check=False).stdout.decode('utf-8', 'replace')
+    except (OSError, FileNotFoundError):
         return False
-
-    def custom_authselect_profile_exists(self) -> bool:
-        if os.path.isdir(AUTHSELECT_PROFILE):
-            userinfo_logger.warn('Warning: Custom authselect profile already exists.')
-            return True
-        return False
+    return feature in output.split()
 
 
-class PamConfigurator(ConflictChecker):
+def _current_profile() -> str:
+    process = _run(['authselect', 'current'], check=False)
+    for line in process.stdout.decode('utf-8', 'replace').splitlines():
+        if line.strip().lower().startswith('profile id'):
+            return line.split(':', 1)[1].strip()
+    return ''
+
+
+class PamConfigurator(object):
 
     @execute_as_root
     def backup(self, context: JoinContext) -> None:
+        # authselect keeps its own backups under /etc/authselect; capture the
+        # generated PAM files so the operator has a copy too.
+        from shutil import copyfile
         backup_dir = context.ensure_backup_dir()
-        if os.path.isfile(GROUP_CONF):
-            os.makedirs(os.path.join(backup_dir, 'etc/security'), exist_ok=True)
-            copyfile(GROUP_CONF, os.path.join(backup_dir, 'etc/security/group.conf'))
-        if self.custom_authselect_profile_exists():
-            os.makedirs(os.path.join(backup_dir, 'etc/authselect/custom'), exist_ok=True)
-            subprocess.check_output(
-                ['cp', '-r', AUTHSELECT_PROFILE, os.path.join(backup_dir, 'etc/authselect/custom/')],
-                stderr=subprocess.STDOUT,
-            )
+        for path in ('/etc/pam.d/system-auth', '/etc/pam.d/password-auth'):
+            if os.path.isfile(path):
+                destination = os.path.join(backup_dir, path.lstrip('/'))
+                os.makedirs(os.path.dirname(destination), exist_ok=True)
+                copyfile(path, destination)
 
     def setup_pam(self, context: JoinContext) -> None:
-        with context.files.feature('pam'):
-            context.files.append_once(
-                GROUP_CONF,
-                self.group_conf_line(),
-                description='Add groups to /etc/security/group.conf',
-            )
-        self.create_custom_authselect_profile(context)
-        self.apply_custom_authselect_profile(context)
-
-    def group_conf_line(self) -> str:
-        return '*;*;*;Al0000-2400;audio,cdrom,dialout,floppy,plugdev,adm'
-
-    @execute_as_root
-    def create_custom_authselect_profile(self, context: JoinContext) -> None:
-        if self.custom_authselect_profile_exists():
-            return
-        userinfo_logger.info('Creating custom authselect profile')
         if context.read_only:
-            userinfo_logger.info('[dry-run] Would create authselect profile custom/ucs-join')
-            return
-        try:
-            subprocess.check_output(['authselect', 'create-profile', 'ucs-join', '-b', 'sssd'], stderr=subprocess.STDOUT)
-        except subprocess.CalledProcessError:
-            userinfo_logger.info('authselect create-profile failed, will use the default profile with manual edits')
-            return
-
-        system_auth_path = os.path.join(AUTHSELECT_PROFILE, 'system-auth')
-        if os.path.isfile(system_auth_path):
-            content = open(system_auth_path).read()
-            if 'pam_group.so' not in content:
-                with open(system_auth_path, 'a') as handle:
-                    handle.write('auth        required      pam_group.so use_first_pass\n')
-
-        for auth_file in ('system-auth', 'password-auth'):
-            auth_path = os.path.join(AUTHSELECT_PROFILE, auth_file)
-            if not os.path.isfile(auth_path):
-                continue
-            content = open(auth_path).read()
-            if 'pam_mkhomedir.so' in content:
-                continue
-            new_lines = []
-            for line in content.split('\n'):
-                new_lines.append(line)
-                if line.strip().startswith('session') and 'pam_mkhomedir.so' not in '\n'.join(new_lines):
-                    new_lines.append('session     required      pam_mkhomedir.so umask=0022 skel=/etc/skel')
-            with open(auth_path, 'w') as handle:
-                handle.write('\n'.join(new_lines))
-
-    @execute_as_root
-    def apply_custom_authselect_profile(self, context: JoinContext) -> None:
-        userinfo_logger.info('Applying custom authselect profile')
-        if context.read_only:
-            userinfo_logger.info('[dry-run] Would select authselect profile custom/ucs-join')
-            return
-        try:
-            subprocess.check_output(['authselect', 'select', 'custom/ucs-join', '--force'], stderr=subprocess.STDOUT)
-        except subprocess.CalledProcessError:
-            subprocess.check_output(
-                ['authselect', 'select', 'custom/ucs-join', 'with-mkhomedir', '--force'],
-                stderr=subprocess.STDOUT,
+            userinfo_logger.info(
+                '[dry-run] Would select authselect profile %s with features %s',
+                AUTHSELECT_PROFILE, ' '.join(AUTHSELECT_FEATURES),
             )
+            return
+
+        features = [feature for feature in AUTHSELECT_FEATURES if _feature_supported(feature)]
+        command = ['authselect', 'select', AUTHSELECT_PROFILE] + features + ['--force']
+        userinfo_logger.info('Configuring authselect profile %s (features: %s)', AUTHSELECT_PROFILE, ', '.join(features) or 'none')
+        try:
+            _run(command)
+        except RuntimeError as exc:
+            userinfo_logger.critical('Failed to configure authselect: %s', exc)
+            raise
+
+    def current_profile(self) -> str:
+        return _current_profile()

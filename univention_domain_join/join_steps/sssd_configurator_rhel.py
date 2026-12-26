@@ -116,23 +116,13 @@ class SssdConfigurator(ConflictChecker):
 
     @execute_as_root
     def configure_sssd(self, context: JoinContext) -> None:
+        # The authselect profile is selected by the PAM configurator (which owns
+        # it); here we only ensure oddjobd is available for home-directory
+        # creation. Keeping authselect selection in one place avoids selecting a
+        # half-built custom profile that can break local logins.
         if context.read_only:
-            userinfo_logger.info('[dry-run] Would select an authselect profile')
+            userinfo_logger.info('[dry-run] Would enable and start oddjobd')
             return
-        userinfo_logger.info('Configuring authselect profile for sssd')
-        if os.path.isdir('/etc/authselect/custom/ucs-join'):
-            try:
-                subprocess.check_output(
-                    ['authselect', 'select', 'custom/ucs-join', '--force'], stderr=subprocess.STDOUT
-                )
-            except subprocess.CalledProcessError:
-                subprocess.check_output(
-                    ['authselect', 'select', 'sssd', 'with-mkhomedir', '--force'], stderr=subprocess.STDOUT
-                )
-        else:
-            subprocess.check_output(
-                ['authselect', 'select', 'sssd', 'with-mkhomedir', '--force'], stderr=subprocess.STDOUT
-            )
         userinfo_logger.info('Enabling and starting oddjobd service')
         subprocess.check_output(['systemctl', 'enable', '--now', 'oddjobd'], stderr=subprocess.STDOUT)
 
