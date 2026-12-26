@@ -208,7 +208,7 @@ jobs:
             -w /src \
             "$IMAGE" \
             bash -euxo pipefail -c '
-              dnf -y install rpm-build rpmdevtools python3-devel python3-setuptools python3-wheel tar
+              dnf -y install rpm-build rpmdevtools python3-devel python3-setuptools tar
               sh packaging/build-rpm.sh
             '
 
