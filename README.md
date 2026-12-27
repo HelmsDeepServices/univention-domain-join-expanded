@@ -180,8 +180,7 @@ The simplest install is the keyring bootstrap package, which adds the repository
 signing key and source for you:
 
 ```shell
-base=https://helmsdeepservices.github.io/univention-domain-join-expanded
-# download, verify checksum and fingerprint (see doc/packaging.md), then:
+# download keyring deb from the release, verify checksum and fingerprint (see doc/packaging.md), then:
 sudo apt install ./domain-join-expanded-keyring_latest_all.deb
 sudo apt update
 sudo apt install univention-domain-join-expanded-cli      # CLI
@@ -218,7 +217,7 @@ EOF
 sudo dnf install univention-domain-join-expanded-cli      # CLI
 sudo dnf install univention-domain-join-expanded-tui      # + dialog TUI
 # The GUI package needs python3-qt5 and polkit (from EPEL) and a desktop:
-# sudo dnf install univention-domain-join-expanded-gui
+sudo dnf install univention-domain-join-expanded-gui      # + Qt GUI (pkexec)
 ```
 
 After the repository is configured, updates arrive with normal `dnf upgrade`.
@@ -357,16 +356,20 @@ The `--login-filter` option allows you to restrict which users or groups can log
 - Group membership must be centrally managed in UCS LDAP via the UMC
 - This is not a UCS UCR policy - it's local SSSD configuration that references UCS LDAP groups
 - Without this option, all domain users who can authenticate will be able to log in
-- Test your filter carefully to avoid locking yourself out  
+- Test your filter carefully to avoid locking yourself out
 
-# Doc
+# Docs
 
 - [doc/dev.md](doc/dev.md) — layout, testing, how to add a distribution or a feature.
 - [doc/packaging.md](doc/packaging.md) — package split, build scripts, repository publishing, client repo setup.
 
 # License
 
-Univention Domain Join is built on top of many existing open source projects
-which use their own licenses. The source code of all parts written by
-Univention is licensed under the AGPLv3 . Please see the
-[license file](./LICENSE) for more information.
+Univention Domain Join Extended is built on top of Univention Domain Join released by Univention, as well as many existing open source projects
+which use their own licenses. The source code of all parts written by Univention and all modifications found in Univention Domain Join Extended are licensed under the AGPLv3 . Please see the [license file](./LICENSE) for more information.
+
+# AI-Generated Content Disclaimer 
+
+Generative AI was heavily leveraged for the modifications and additions found in Univention Domain Join Extended. The author of this repository has conducted sufficient evaluation and auditing to ensure its suitability for use in a "home lab" environment. However, large sections of the modified source code have not been fully reviewed or audited. The author welcomes anyone who wishes to inspect the source code and open pull requests for optimizations, cleanup, and security improvements. Furthermore, due to the closed-nature of the Large Language Models used, I am unable to verify the sources the model may have used in order to generate larger sections of source code nor the licensing situation of those sources. Please keep this in mind if you are planning to use these modifications in a production environment. 
+
+Models used: Cognition SWE-1.6 (Devin) and DeepSeek 4.1 Flash (Ollama Cloud)
