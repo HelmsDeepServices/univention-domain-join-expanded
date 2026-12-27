@@ -1,24 +1,24 @@
 Architectures: amd64
 Codename: jammy-security
 Components: main
-Date: Sun, 27 Dec 2026 03:59:26 +0000
+Date: Sun, 27 Dec 2026 04:12:35 +0000
 Description: Univention Domain Join Expanded packages for jammy-security
 Label: univention-domain-join-expanded
 Origin: Univention Domain Join Expanded
 Suite: jammy-security
 MD5Sum:
- 61cac63a11761f76f60714e38fc9d321              275 Release
- 8c34433e9c9cc677cfcd91079695cb1d             4289 main/binary-amd64/Packages
- e27a867be793e0292245c9a9025e1cc0             1581 main/binary-amd64/Packages.gz
+ ca7a98d77985403b769ef2800a971bc3              275 Release
+ 92be8a86eb50f089e6f0aa67c2b39f65             4289 main/binary-amd64/Packages
+ b7d997fd8ceda89febc431387f15415f             1587 main/binary-amd64/Packages.gz
 SHA1:
- 73aea9e2b2fc5315a84caf93d094110c0db92d4c              275 Release
- 8d18ed23cc18dcc4fd12a6e71915184ef968e413             4289 main/binary-amd64/Packages
- 18c44413ee8c4acdb09a58b9adf77802d79ca1b0             1581 main/binary-amd64/Packages.gz
+ affac90c3097774e657e6c74520d86b402586153              275 Release
+ fb5a162312fa3cc23439aabd80a2c1dc8055417f             4289 main/binary-amd64/Packages
+ 4fb2a727daf7a7ad6342b2a78765b3422d3ad373             1587 main/binary-amd64/Packages.gz
 SHA256:
- d0ecf98fa605e071e12e0f0c76fd539caa866510b7c3095321e8522b77af970b              275 Release
- 016576995396efa7c934a55f1d99c9016314a9e0cc386afbae99812abc8bcd54             4289 main/binary-amd64/Packages
- 61b4a7c647cf0b6b1e1e69b9fdfa0abc77a48be3b71aa7276d093b055bd29286             1581 main/binary-amd64/Packages.gz
+ 76e553b98b21be501600da3ca0bcee0e3fe1224dfb59e8254b308798b942f4da              275 Release
+ dc0b5dfc79eb4ac7945465d63f9c15476c86256de751ce47141598a17e177c6e             4289 main/binary-amd64/Packages
+ 6250d11828283ff5031ca2313be1ab088a33c40302953e11620eab1e0d84b1fc             1587 main/binary-amd64/Packages.gz
 SHA512:
- 2c560152056fda0f8f0733ed6e46ec4b39cf72e8d1a3146651018b8e596682d58839efffa42b9699ed54ed28659cd6c674edfda0ac12c9246f081b6911860cb4              275 Release
- 1095cf68a6ca25d525aefbde2c7be87e05bae5be9355c9984fb0c63ad6fa92e2fe85f9051b6d3d59f1876dd1370e66335b67b776d6fb1f9892c10f1f4ae4c4a6             4289 main/binary-amd64/Packages
- 40afa09180165fe5c769f2f568c21d74bea0a2e4c83a0ae2627015b81ecef673f8add7ec869be006a60c5e9a7833c6a9c64a65b07e466a32f6c6ccc6d211986c             1581 main/binary-amd64/Packages.gz
+ fe8ca10ec74e5c3b12e7ed5b8e51d2ee2ab388a7d39f32d974c32c4aa59027b3415885fc0324b52d76ceab18e7220e6c29ea9d2ca6f709c849d765bc5434e76d              275 Release
+ 019b1e220b2240125adecdce2befbcd0ff9751d3a95df413a703d8a6a4bb0e1706a45135af455d1f38fdecf94546fdfc8b1b3a5c41d0e34e06a21ccb3752e5c2             4289 main/binary-amd64/Packages
+ 87084291c0693c628bb312a0581071c687a7b3f5d224a0ca8c4c950dfcb716581d23bc7d279bb6c9db35a8283e9b260d69a4b93aca76b3926c80223cecf1d1e5             1587 main/binary-amd64/Packages.gz

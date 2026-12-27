@@ -1,24 +1,24 @@
 Architectures: amd64
 Codename: noble-security
 Components: main
-Date: Sun, 27 Dec 2026 03:59:28 +0000
+Date: Sun, 27 Dec 2026 04:12:36 +0000
 Description: Univention Domain Join Expanded packages for noble-security
 Label: univention-domain-join-expanded
 Origin: Univention Domain Join Expanded
 Suite: noble-security
 MD5Sum:
- 88f5a3b7e04d7d4819099aaac0522a24              275 Release
- f2c1fc574c4b2b5b238732031217a431             4289 main/binary-amd64/Packages
- 8e92fc66a7c42add6f1a558dc59d22f4             1586 main/binary-amd64/Packages.gz
+ 78390c582c7e615c217ffd564b047ea9              275 Release
+ df6f8a24869a111de6553dd434e2d4f4             4289 main/binary-amd64/Packages
+ f89fe048e83d7989a1138b7cc51e81a2             1584 main/binary-amd64/Packages.gz
 SHA1:
- 73308b4ce2789b9902c329ff8a5c7e731bdb76be              275 Release
- 9f014b07e1328e596423e51d77df809af5d12f86             4289 main/binary-amd64/Packages
- e054ae4507113d330e91898949cf8a9fb0f0cfca             1586 main/binary-amd64/Packages.gz
+ 7361ae4ed023a9629574acc2e38b5168b135a272              275 Release
+ 49e17843039133ab88ca1464ba2f279c6cbeae1b             4289 main/binary-amd64/Packages
+ 20df904882480cd5f4034835ef1f0d0c4feaa603             1584 main/binary-amd64/Packages.gz
 SHA256:
- 37388f2450c3cffc2ef404497a655b23533b8ac6c109c39438311c4247aa9368              275 Release
- 367c222503183bd547503b1c31a9513baa975f56644a084d6a64cef27c3cf096             4289 main/binary-amd64/Packages
- 43eb0176fd1c03c8382ab5e2ba54d74116dc85e64b2b6d6ca8c63efa81d6ca1a             1586 main/binary-amd64/Packages.gz
+ 8257b9377b08648ecb9d29af5ba0d1f6a41518a0671f22615a08d8d9b51887ae              275 Release
+ 417fcd8ab15a499c5391fbf09f15b1ddfc295444f9f2b0efdb63f272368287fd             4289 main/binary-amd64/Packages
+ 1fbbee25d43c7c319837207ce28ef04a0ca7fff45dc2cfc77769927cf8b96096             1584 main/binary-amd64/Packages.gz
 SHA512:
- d998cffcdb5f8c808dbd01088377d1d6171fc27946fa9dcb860bbd25ee58612387953e13b5bbed460beaa272717e3ad90422e08ea57a1a8317daee1b8ac2ec54              275 Release
- 2a6e5eda19b8f9a8d7e2d12b6dff6fb44227d6527de8795c5757997c8917881f2cfe18d24b3acce872aec5ae196176fcbb46125929d39abded7e01ee846a0b60             4289 main/binary-amd64/Packages
- 4e38426167397971e857d380a9a561b8d22e9cde892ab7708320697663cd42eda064b109eb9359286f591a8843b973bdd91d4e7a4734478ae620f2d807589dda             1586 main/binary-amd64/Packages.gz
+ bc1f68665be69c0bbe8b683bf97843adf4e022cf9e504ad5f5207efbc07e205036cd533f9acdf3659f64193e73217e962b5e3e2e8d2abccc60def6c53dafabd8              275 Release
+ c100cb8255a0c329d22b94a220a7e72e18b34c16d84ad5b1d30f7d69847df213600c7eb79af1c679917e1503cfcbd99db6e9317eed46cc8cb254a407f1262034             4289 main/binary-amd64/Packages
+ e03751942d6478a0c8d3ee7988d59f697d038bdc18cf13c3b103465d439960c27f34bac1b022dbeeeb628ab095fc2e5e338424e13e0bfca6696bc2af81a6111d             1584 main/binary-amd64/Packages.gz

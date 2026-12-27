@@ -1,24 +1,24 @@
 Architectures: amd64
 Codename: bookworm-security
 Components: main
-Date: Sun, 27 Dec 2026 03:59:25 +0000
+Date: Sun, 27 Dec 2026 04:12:33 +0000
 Description: Univention Domain Join Expanded packages for bookworm-security
 Label: univention-domain-join-expanded
 Origin: Univention Domain Join Expanded
 Suite: bookworm-security
 MD5Sum:
- d0e8be33f08567590a8ede5295431224              284 Release
- 9441ebabac16bb647c8699a3199fc1af             4301 main/binary-amd64/Packages
- 72784ba62bd2fa592c87afadff6d2e1e             1581 main/binary-amd64/Packages.gz
+ c5f319c7b861e230d34c58ed87679e1a              284 Release
+ 69c0479e633603d681090de43487b7a1             4301 main/binary-amd64/Packages
+ 9b91ca4dc1be55c6404e2fc568c40d95             1588 main/binary-amd64/Packages.gz
 SHA1:
- 22e64b811a952be2573c541107e9852c3434fa6b              284 Release
- fbc9950ad472360fc324a533b7c633ad580c07ad             4301 main/binary-amd64/Packages
- 65573f0bbd62bec8294f3476fb30948122ede4bb             1581 main/binary-amd64/Packages.gz
+ a26f38ad3809172bdea67fd696c97a347307ee95              284 Release
+ 09dbd2fe477f53ee017cc67d7438a0774f54404c             4301 main/binary-amd64/Packages
+ 03eafb0f0a8ccd00d8332c3bdd5b3692791fd650             1588 main/binary-amd64/Packages.gz
 SHA256:
- 078fcaa2bec0bd2cfb13f005c1418eacfc6b0192c72aa6b5edad8dc10cf68a7a              284 Release
- c191b9f75d39bf1c2bb1b545c294dde0901bea699f3181ff793d5c8c7a935ea3             4301 main/binary-amd64/Packages
- a627af71f0376ade131b7094c329ac3696e8b1af3b9b6ad650a7867328cd9de4             1581 main/binary-amd64/Packages.gz
+ bc381b30861f65ee151b6f4970c81400331afc43d37ba36bdee64aa1e979f0cf              284 Release
+ 0444b64c23440f8e0d677ede5d1121e8d5f8f65895dfd344f86910f554f7e008             4301 main/binary-amd64/Packages
+ c75500e9a49104259fe4c85286df00beaab023ee91282fc1fcc73c17c51c4db7             1588 main/binary-amd64/Packages.gz
 SHA512:
- 70b147b71a2541c34a274f3df5dd62f1f42bf6fee4222e1f0cb9cc74d698fad1c9b80a3602de85bc5571f562c7fcfe8f2dece7867363dd7efd07ba47de7e2624              284 Release
- d70b467bfb5696324a140c8cab23db24fd49110977c08eac152e2bb886d3ff5e275b362b99714801e0f351bccd91990966096e716d73fb6e5259b236264b3407             4301 main/binary-amd64/Packages
- 8d875b0db3464d5f053b98c756cd41bc4b193327774d5d4048e47cb06038abb6b6d22a03ac267a9824f3c2704fdb3608ec9889a04bd22390906022bb52fca304             1581 main/binary-amd64/Packages.gz
+ ad2e7fbc01f95c295c639e3ccdc8c5cd5ffcc2dd4cf776a5fa681d0fda9fb55592d7f82ca4a6907644bd3fe4c63d53b218303a75b597cef60d16ef38f4bd90ec              284 Release
+ 73e607aede91458f3039580d888c9cf9fe5690027d4a8a81be1c34f0428a6dfbfdef6b196fba1b0aa58ab8902ebd2fcb2df0d78907d68fcf2c5ca66e01ba989b             4301 main/binary-amd64/Packages
+ bf2adcafa9d0fd6dcfe7177a534f6d13f85e4729978f917b02677a812ee7108f42d306c9338dd92d82f822858f48b6204e35d05a70d862ceda96c65876334cde             1588 main/binary-amd64/Packages.gz
