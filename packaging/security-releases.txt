@@ -16,3 +16,5 @@
 #
 # Versions match rpm %{VERSION} and the plain version of the .deb, i.e. the git
 # tag without the leading "v" (v1.0.16 -> 1.0.16).
+
+1.0.16 Critical
