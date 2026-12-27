@@ -362,6 +362,9 @@ The `--login-filter` option allows you to restrict which users or groups can log
 
 - [doc/dev.md](doc/dev.md) — layout, testing, how to add a distribution or a feature.
 - [doc/packaging.md](doc/packaging.md) — package split, build scripts, repository publishing, client repo setup.
+- [doc/security-updates.md](doc/security-updates.md) — how apt and dnf classify security vs. normal updates (future planning).
+- [doc/test-plan-rocky.md](doc/test-plan-rocky.md) — Rocky/RHEL validation and findings.
+- [doc/test-plan-ubuntu-26.04.md](doc/test-plan-ubuntu-26.04.md) — Ubuntu 26.04 validation.
 
 # License
 
