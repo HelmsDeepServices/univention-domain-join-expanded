@@ -111,7 +111,9 @@ dists/<codename>/Release
 dists/<codename>/InRelease            (when signed)
 dists/<codename>/Release.gpg          (when signed)
 dists/<codename>/main/binary-amd64/Packages(.gz)
+dists/<codename>-security/...         (security releases only, see below)
 pool/<codename>/*.deb
+pool/<codename>-security/*.deb        (security releases only)
 domain-join-expanded.asc              (public signing key, armored)
 bootstrap/domain-join-expanded-keyring_latest_all.deb   (stable name; keyring pkg)
 bootstrap/domain-join-expanded-keyring_<ver>_all.deb    (the versioned copy)
@@ -133,6 +135,16 @@ installable and clients upgrade in place. When the `gh-pages` branch already
 exists, the workflow fetches it through the already-authenticated `origin` and
 checks it out as a worktree (a token-embedded clone URL clashes with
 `actions/checkout`'s auth header and hangs).
+
+### Security updates
+
+apt has no per-package security flag, so security is expressed as a separate
+suite. Versions listed in `packaging/security-releases.txt` are published into
+`dists/<codename>-security` as well as the normal suite; `unattended-upgrades` and
+Checkmk classify them via that suite/origin. The dnf publisher marks the same
+versions as `type="security"` in an `updateinfo.xml` advisory. See
+[security-updates.md](security-updates.md) for the full behaviour, the client
+`deb`/`Origins-Pattern` setup, and caveats.
 
 ### Signing
 

@@ -1,0 +1,18 @@
+# Security releases for univention-domain-join-expanded.
+#
+# List the plain package versions (no epoch, no -revision) that fix a security
+# issue, one per line, optionally followed by a severity. The publish pipeline
+# marks these in the dnf updateinfo.xml and publishes them into the apt
+# <dist>-security suite.
+#
+# Format:
+#   <version> [severity]
+#
+# severity is one of: Low, Moderate, Important, Critical (default: Important)
+#
+# Examples (commented out):
+#   1.0.16 Critical
+#   1.0.18 Important
+#
+# Versions match rpm %{VERSION} and the plain version of the .deb, i.e. the git
+# tag without the leading "v" (v1.0.16 -> 1.0.16).

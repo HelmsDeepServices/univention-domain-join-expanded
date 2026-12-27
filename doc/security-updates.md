@@ -1,89 +1,83 @@
-# Security vs. normal updates (future planning)
+# Security vs. normal updates
 
-Status: **not implemented.** This note records how apt and dnf classify updates so
-we can decide later whether (and how) to expose a "security" distinction, e.g. so
-monitoring such as Checkmk can report security updates separately.
+Implemented. This documents how the pipeline classifies security releases for apt
+and dnf so that `unattended-upgrades`, `dnf --security`, and monitoring such as
+Checkmk can tell them apart.
 
-Our repositories currently publish a single suite per distro and carry **no**
-security metadata, so every update is "normal":
+## How a release is marked as security
 
-- apt: `publish-apt-repo.sh` builds one `bookworm` / `trixie` / `jammy` /
-  `noble` / `resolute` suite with `Origin: Univention Domain Join Expanded`.
-- dnf: `publish-rpm-repo.sh` runs `createrepo_c` only, so there is no
-  `updateinfo.xml` and thus no advisories.
+`packaging/security-releases.txt` lists the plain package versions that fix a
+security issue, one per line, with an optional severity:
+
+```
+1.0.16 Critical
+1.0.18 Important
+```
+
+- The version is the plain version (no Debian epoch, no `-revision`): the git tag
+  without the leading `v` (`v1.0.16` -> `1.0.16`). This matches rpm `%{VERSION}`
+  and the plain version of the `.deb`.
+- Severity is one of `Low`, `Moderate`, `Important`, `Critical` (default
+  `Important`).
+- The file is read by both publishers; keep it in sync with the release tag.
+
+`packaging/repo_security.py` contains the shared logic (`read_security_releases`,
+`is_security`, `build_updateinfo`) and a small CLI used by the rpm publisher.
 
 ## apt (Debian/Ubuntu)
 
-### There is no per-package "security" attribute
+apt has **no per-package security attribute**; security is a property of the
+suite/origin, which is what `unattended-upgrades` and Checkmk key off. So the apt
+publisher (`publish-apt-repo.sh`) now:
 
-apt has **no** field on a package that marks it as a security update. The
-`Version:`, `Description:`, and even a string like `1.0.16-security` in the
-version are **not** interpreted as "security" by apt. The version is opaque
-ordering data; apt, `unattended-upgrades`, and Checkmk will not treat a version
-containing "security" specially. Do not rely on the version string.
+- always publishes the normal suite (`bookworm`, `trixie`, ...);
+- additionally, for every `.deb` whose plain version is listed in
+  `security-releases.txt`, publishes it into a **`<codename>-security`** suite
+  (`dists/<codename>-security`, `pool/<codename>-security`) with
+  `Suite: <codename>-security` in the `Release` file.
 
-### "Security" is a property of the archive/suite
+Both suites are signed like the normal one. Do **not** try to signal security
+through the version string: apt, `unattended-upgrades`, and Checkmk ignore that.
 
-Security updates in Debian/Ubuntu come from a **separate archive/suite**
-(`bookworm-security`, `noble-security`) whose `Release` file declares the
-matching `Origin:`/`Suite:`/`Label:`. That is the only thing tooling keys off:
+### Client setup for the security suite
 
-- **`unattended-upgrades`** matches `origin:archive` in `Allowed-Origins` /
-  `Origins-Pattern` (e.g. `Debian:bookworm-security`). It cannot match on version.
-- **Checkmk** (`mk_apt`, the "APT Updates" check) uses the `Origin`/`Suite`/
-  `Label`/`Archive` fields of the `Release` file to group "Security updates" vs.
-  "Normal updates" (and can auto-detect a suite that looks like `*-security`).
-  It reads those from the repository metadata, **not** from the version.
+Clients add a second `deb` line for the security suite and tell
+`unattended-upgrades` about the origin. Example (Debian 12):
 
-### Options if we want apt to expose security updates
+```
+# /etc/apt/sources.list.d/domain-join-expanded.list
+deb [signed-by=/usr/share/keyrings/domain-join-expanded.asc] https://<host>/ bookworm main
+deb [signed-by=/usr/share/keyrings/domain-join-expanded.asc] https://<host>/ bookworm-security main
+```
 
-1. **Separate `-security` suite (the real mechanism).** Publish security-fix
-   versions into their own suite, e.g. `dists/bookworm-security`, with the
-   `Release` `Suite:` set to `bookworm-security` (and a distinct
-   `Origin`/`Label`). Clients add a second `deb` line for it, and add the origin
-   to `unattended-upgrades` `Origins-Pattern`. Checkmk then shows them as
-   security updates automatically.
-   - Effort: moderate. Extend `publish-apt-repo.sh` to emit an extra suite for
-     packages flagged as security; add the client `deb` line + unattended-upgrades
-     snippet to the docs. Note Debian discourages third parties from using the
-     `-security` name; a clearly-owned origin like `Origin: Univention Domain Join
-     Expanded` + `Suite: <distro>-security` and a matching `Origins-Pattern` is the
-     clean compromise.
-2. **Distinct origin/label, same suite.** Keep one suite but set the `Release`
-   `Label` to something Checkmk can pattern-match (e.g. `...-security`). Weaker:
-   it classifies the whole suite, not individual packages, and only works if we
-   publish security-only repos.
-3. **Version string only.** Not recommended and ineffective: neither apt,
-   `unattended-upgrades`, nor Checkmk classify by version. It would only help a
-   bespoke parser, not standard tooling.
+```
+# /etc/apt/apt.conf.d/50unattended-upgrades  (add to Origins-Pattern)
+"Univention Domain Join Expanded:bookworm-security";
+```
 
-Because a domain-join tool is not an internet-facing daemon, we may decide not to
-split apt suites at all and simply document that repo updates are "normal".
+Checkmk's APT check then reports these as security updates (it groups by the
+`Release` `Origin`/`Suite`).
 
 ## dnf (RHEL family)
 
-dnf has first-class per-update advisory metadata, `updateinfo.xml`, referenced
-from `repomd.xml` (`mdtype=updateinfo`). Each `<update type="security">` carries
-`severity`, CVE references, an advisory id, and the affected packages. Then
-`dnf updateinfo list security`, `dnf upgrade --security`, and `dnf-automatic`
-(`upgrade_type = security`) work, and Checkmk's yum/dnf check reports security
-updates.
+dnf has real per-package advisory metadata. The rpm publisher
+(`publish-rpm-repo.sh`) now, after `createrepo_c`, builds an `updateinfo.xml` from
+the packages present whose version is listed in `security-releases.txt` (as
+`type="security"` with a severity) and injects it with
+`modifyrepo_c --mdtype=updateinfo` before re-signing `repomd.xml`.
 
-Implementation sketch (future):
+Result: `dnf updateinfo list security`, `dnf upgrade --security`,
+`dnf-automatic` (`upgrade_type = security`) and Checkmk's yum/dnf check all
+classify these updates as security.
 
-1. Generate an `updateinfo.xml` per release, marking the versions we consider
-   security fixes (`type="security"`, a `severity`, CVE ids when known).
-2. In `publish-rpm-repo.sh`, after `createrepo_c`, run
-   `modifyrepo_c --mdtype=updateinfo updateinfo.xml repodata/`.
-3. Re-sign `repodata/repomd.xml` (and keep `repomd.xml.asc`).
+## Caveats
 
-Effort: moderate. Needs a per-release "is this a security fix" input (a small
-file or a release-notes field) and the `modifyrepo_c` step in the publisher.
-
-## Decision for now
-
-Not implemented. If/when monitoring needs to distinguish security updates:
-
-- **dnf**: add `updateinfo.xml` (well-supported, per-package).
-- **apt**: the only real mechanism is a separate `-security` suite + origin;
-  do **not** try to signal it through the version string.
+- A version listed in `security-releases.txt` is published into the apt
+  `<codename>-security` suite **in addition to** the normal suite (the same
+  package is in both). That is intentional: normal updates keep flowing, and
+  security-aware tooling sees the security pocket.
+- The `-security` suite only exists once at least one security release has been
+  published for that codename; clients adding the second `deb` line before then
+  will see an empty suite (harmless).
+- Keep `security-releases.txt` maintained; an empty file means "everything is a
+  normal update" and neither publisher creates security metadata.

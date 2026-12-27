@@ -189,6 +189,10 @@ sudo apt install univention-domain-join-expanded-gui      # + Qt GUI (pkexec)
 ```
 
 After the repository is configured, updates arrive with normal `apt upgrade`.
+Security releases are also published into a `<codename>-security` suite so
+`unattended-upgrades` and monitoring (e.g. Checkmk) can flag them; see
+[doc/security-updates.md](doc/security-updates.md) for the extra source line and
+`Origins-Pattern` entry.
 
 ### Rocky Linux / RHEL / AlmaLinux / Fedora (dnf)
 
@@ -221,6 +225,8 @@ sudo dnf install univention-domain-join-expanded-gui      # + Qt GUI (pkexec)
 ```
 
 After the repository is configured, updates arrive with normal `dnf upgrade`.
+Security releases carry dnf advisory metadata, so `dnf upgrade --security` and
+monitoring flag them (see [doc/security-updates.md](doc/security-updates.md)).
 The GUI package (`-gui`) pulls `python3-qt5` from EPEL, so it needs EPEL enabled;
 the CLI and TUI do not.
 

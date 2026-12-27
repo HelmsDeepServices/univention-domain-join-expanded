@@ -28,6 +28,7 @@ ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 OUT_DIR="${OUT_DIR:-$ROOT/out}"
 REPO_DIR="${REPO_DIR:-$ROOT/public}"
 ELVERS="${ELVERS:-el9 el10}"
+SECURITY_RELEASES="${SECURITY_RELEASES:-$ROOT/packaging/security-releases.txt}"
 GPG_KEY_ID="${GPG_KEY_ID:-}"
 
 log() { echo "publish-rpm-repo: $*"; }
@@ -70,6 +71,26 @@ for elver in $ELVERS; do
     cp "$src"/*.rpm "$packages"/
 
     createrepo_c --quiet --update "$REPO_DIR/rpm/$elver"
+
+    # Add security advisory metadata (updateinfo.xml) for versions listed in the
+    # security-releases file, so `dnf upgrade --security`, `dnf updateinfo` and
+    # monitoring can classify them. Built from every .rpm in the repo so older
+    # security releases stay advisory-tracked.
+    if command -v modifyrepo_c >/dev/null 2>&1 && [ -f "$SECURITY_RELEASES" ]; then
+        manifest="$(mktemp)"
+        for rpm in "$REPO_DIR/rpm/$elver"/Packages/*.rpm; do
+            [ -e "$rpm" ] || continue
+            # name, epoch, version, release, arch, filename (tab separated).
+            query="$(rpm -qp --qf '%{NAME}\t%{EPOCHNUM}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\t%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}.rpm\n' "$rpm" 2>/dev/null || true)"
+            [ -n "$query" ] && printf '%s' "$query" >> "$manifest"
+        done
+        updateinfo="$(mktemp)"
+        if python3 "$ROOT/packaging/repo_security.py" updateinfo "$updateinfo" "$SECURITY_RELEASES" "$elver" "$manifest"; then
+            log "adding security updateinfo.xml for $elver"
+            modifyrepo_c --mdtype=updateinfo "$updateinfo" "$REPO_DIR/rpm/$elver/repodata"
+        fi
+        rm -f "$manifest" "$updateinfo"
+    fi
 
     if [ -n "$GPG_KEY_ID" ]; then
         log "signing $elver repomd.xml"
