@@ -1,0 +1,24 @@
+Architectures: amd64
+Codename: bookworm-security
+Components: main
+Date: Sun, 27 Dec 2026 03:33:39 +0000
+Description: Univention Domain Join Expanded packages for bookworm-security
+Label: univention-domain-join-expanded
+Origin: Univention Domain Join Expanded
+Suite: bookworm-security
+MD5Sum:
+ 092177a77f28e7cfd03f161bbb6bb650              284 Release
+ 0c70ca6c0f001ec47211922c39b693b2             4301 main/binary-amd64/Packages
+ d637161ed00813cdb8d212a644e18b1d             1583 main/binary-amd64/Packages.gz
+SHA1:
+ 36c55cfc3929fb967d9aa2376fe1d52a0cfb341e              284 Release
+ 58dd8dac1f4be6598e1c3dd7522acf8a43616764             4301 main/binary-amd64/Packages
+ f01f91a94daa1e2c40d5d5081166b53c631fe57f             1583 main/binary-amd64/Packages.gz
+SHA256:
+ 2cb9e46cc8d92aa958019f3c5594a652749e758aa1050b23f7465a1234a73511              284 Release
+ 7d474604145c69e509b184b10bdd3c61cc1d47bb38b3ebb909979b73d3315032             4301 main/binary-amd64/Packages
+ fa7a4048b0aee6504636dad1fef6abc980417633b3fe8fe52d781e2d90e9ee2d             1583 main/binary-amd64/Packages.gz
+SHA512:
+ f0f57395b7ba3609c9719764675498139aeb9abd3dbde0a282caebb79d7b44279914c9304c198572755b8b0bc456e499ea8a36b905f9025b66268e3df4772ca1              284 Release
+ 8dbd8d74006b29380da28a4e567dbc3d182b7c5e6f97aaf7320eb89d93c45c3cbb88a863d47d3e329e8b2ce5edbfeb122ededaf0ed80efd1e189856dde6039c9             4301 main/binary-amd64/Packages
+ 8e8fffedf2aecfccd52810c3417df3475424d89b791d07522fbfd198356eefb1866d4d41fe8451369ce252453539436417619d56ae2dcf09821c1dfa420d9cc8             1583 main/binary-amd64/Packages.gz

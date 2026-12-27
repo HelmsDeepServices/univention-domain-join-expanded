@@ -1,0 +1,43 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Architectures: amd64
+Codename: resolute-security
+Components: main
+Date: Sun, 27 Dec 2026 03:33:43 +0000
+Description: Univention Domain Join Expanded packages for resolute-security
+Label: univention-domain-join-expanded
+Origin: Univention Domain Join Expanded
+Suite: resolute-security
+MD5Sum:
+ def3330816830f2115bafc5836d5d8c5              284 Release
+ 54e6fa3d76d4601123c2bb0b5cabdfde             4301 main/binary-amd64/Packages
+ 70c421642d0917cf1b7f5ccd76bc2425             1584 main/binary-amd64/Packages.gz
+SHA1:
+ 30fcd4fb7188679c32df441b43dc52f63019ae7d              284 Release
+ cc418248ab43a022271247bf28fca7ada25e3f1d             4301 main/binary-amd64/Packages
+ d70bfb331ecc91dad2e78655f8750dcd6f05dac6             1584 main/binary-amd64/Packages.gz
+SHA256:
+ 13f621cddacc29ad71728f77c5ad8566baf56a55b2193f6f89dffa76fd4449a3              284 Release
+ 2cbc47c0ec8707b99ba29f02484d06df22b12751357077590fc4575f5c2c1f72             4301 main/binary-amd64/Packages
+ d7e9ed1b0ef5c45c690f77ab236627eeb3a08c2ddc46b56234220754f55eba52             1584 main/binary-amd64/Packages.gz
+SHA512:
+ 4e4b880c74c13e963da238d0d872763cf84f5f253e247a6e6cca1867698c85567969997281e464ed022f28bb07195a5acf2deeda69dc2e799c3c3dc3a43a8f3d              284 Release
+ d3844f5078514b1695c8e92258cdc93e5b1776f7a4ce6a195e1dd1174f3a570440349e1e1c803636d7d2f89727ff23e5e1ff8480355be30d88a434d6f6a046df             4301 main/binary-amd64/Packages
+ d4db5d769b087e2d071632a43a9d1176a42bfaea6d79c2e2cad54708b48bd94e2ef58296e30f323606a5e9f1c3fa95b3cdb88f797555e2548800e60ffc25def9             1584 main/binary-amd64/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iQIzBAEBCgAdFiEE12kqq9uWMfyQJkGZkPbG3vlI3pUFAmswhxgACgkQkPbG3vlI
+3pWF0w/9HawxI8sCGBn1JU4F8CUiP9PJsWnOODzfj4x5+5EdUilYmjUi2UoPFjcd
+/1wbCf/BTeqLfH4dtmM2Zu4BSLP19GOcCIThoKVLl9jY3xe5jj3LMFw8KJ/11/9o
+Yb8eCi6jrQhaDIjmiUraBSpCYlrAnntSy4EA+KwNcLSzbkQKDhoLp+X44QqtdBUk
+ODwLb/22JQgg18S7HDYLfYLJVPR1lNawu9j7hOgpjIglrM9bh4T18PX/TmBlLfKL
+7eySTLj0R195YkKHr3E/8fDF6Fys8d+pnBTFbjb0NQ34eHgPZBqhoTOYureZOYd0
+PjeIavRwii+rqSYgApErv5o3kN4jhYN3J0OXz8+SCFyJN4ftlDWb8pdIC4NAVTO1
+TivBb8VE6A+jDQCfw6H1zVgeZTImmYsNxFO2Ok34GiCZOE3oPH5HrVkgN3CV68Ul
+jvR6BpRtRvaXvwIm3YoP+O6/lLnyMQKOte8cb/YkL3PDuj7sFvubLRjBLjEzqcrD
+1UfZk0lZJp71wtUVDdals1UMZ/aq1rFiN0g3L4GFPXqUGQzgx5e6MIlQmcEbaKGN
+FlSSpWnX6QGjIjKeE/EkRRfv6U/ZBqG5TAX14CNlk7xfyToN04J+PbrMECmtJL0d
+YIOjdQ/yRk8jVm8ASg1Ck81+ggXaZldufzC3Qo2ImwGvflFeoE0=
+=LeBU
+-----END PGP SIGNATURE-----
