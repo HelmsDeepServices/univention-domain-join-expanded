@@ -52,6 +52,23 @@ def test_build_updateinfo_only_security(tmp_path):
     assert pkg.findtext('filename') == 'pkg-cli-1.0.16-1.el9.noarch.rpm'
 
 
+def test_build_updateinfo_groups_packages_per_version(tmp_path):
+    sec = _write(tmp_path / 'sec.txt', '1.0.16 Critical\n')
+    out = str(tmp_path / 'updateinfo.xml')
+    packages = [
+        ('pkg-lib', '1', '1.0.16', '1.el9', 'noarch', 'pkg-lib-1.0.16-1.el9.noarch.rpm'),
+        ('pkg-cli', '1', '1.0.16', '1.el9', 'noarch', 'pkg-cli-1.0.16-1.el9.noarch.rpm'),
+        ('pkg-tui', '1', '1.0.16', '1.el9', 'noarch', 'pkg-tui-1.0.16-1.el9.noarch.rpm'),
+        ('pkg-gui', '1', '1.0.16', '1.el9', 'noarch', 'pkg-gui-1.0.16-1.el9.noarch.rpm'),
+    ]
+    assert repo_security.build_updateinfo(out, sec, 'el9', packages, date='2026-01-01 00:00:00') == 0
+    updates = ET.parse(out).getroot().findall('update')
+    assert len(updates) == 1
+    assert updates[0].findtext('id') == 'UCS-DJ-el9-1.0.16-1.el9'
+    names = sorted(p.get('name') for p in updates[0].findall('pkglist/collection/package'))
+    assert names == ['pkg-cli', 'pkg-gui', 'pkg-lib', 'pkg-tui']
+
+
 def test_build_updateinfo_none_returns_one(tmp_path):
     sec = _write(tmp_path / 'sec.txt', '1.0.16\n')
     out = str(tmp_path / 'updateinfo.xml')

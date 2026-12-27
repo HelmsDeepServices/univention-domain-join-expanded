@@ -82,7 +82,10 @@ for elver in $ELVERS; do
             [ -e "$rpm" ] || continue
             # name, epoch, version, release, arch, filename (tab separated).
             query="$(rpm -qp --qf '%{NAME}\t%{EPOCHNUM}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\t%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}.rpm\n' "$rpm" 2>/dev/null || true)"
-            [ -n "$query" ] && printf '%s' "$query" >> "$manifest"
+            # Command substitution strips the trailing newline, so re-add it;
+            # otherwise every record is concatenated onto one line and only the
+            # first package is ever parsed.
+            [ -n "$query" ] && printf '%s\n' "$query" >> "$manifest"
         done
         updateinfo="$(mktemp)"
         if python3 "$ROOT/packaging/repo_security.py" updateinfo "$updateinfo" "$SECURITY_RELEASES" "$elver" "$manifest"; then

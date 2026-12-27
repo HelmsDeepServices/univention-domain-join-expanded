@@ -68,27 +68,36 @@ def build_updateinfo(
     if not selected:
         return 1
 
+    # One advisory per (version, release) that lists every affected package. dnf
+    # keys advisories on <id>; emitting one update per package under a shared id
+    # makes libdnf collapse/drop the extras, so group the packages instead.
+    grouped: Dict[Tuple[str, str], List[Tuple[str, str, str, str, str, str]]] = {}
+    for pkg in selected:
+        grouped.setdefault((pkg[2], pkg[3]), []).append(pkg)
+
     stamp = date or time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime())
     lines: List[str] = ['<?xml version="1.0" encoding="UTF-8"?>', '<updates>']
-    for name, epoch, version, release, arch, filename in selected:
+    for (version, release), pkgs in grouped.items():
         severity = entries[version]
         update_id = 'UCS-DJ-%s-%s-%s' % (elver, version, release)
+        names = ', '.join(sorted({pkg[0] for pkg in pkgs}))
         lines.append('  <update from="univention-domain-join-expanded" status="final" type="security" version="1">')
         lines.append('    <id>%s</id>' % (escape(update_id),))
-        lines.append('    <title>%s %s-%s security update</title>' % (escape(name), escape(version), escape(release)))
+        lines.append('    <title>%s %s-%s security update</title>' % (escape(names), escape(version), escape(release)))
         lines.append('    <issued date="%s"/>' % (escape(stamp),))
         lines.append('    <updated date="%s"/>' % (escape(stamp),))
-        lines.append('    <description>Security update for %s.</description>' % (escape(name),))
+        lines.append('    <description>Security update for %s.</description>' % (escape(names),))
         lines.append('    <severity>%s</severity>' % (escape(severity),))
         lines.append('    <pkglist>')
         lines.append('      <collection short="%s">' % (escape(elver),))
         lines.append('        <name>%s</name>' % (escape(elver),))
-        lines.append(
-            '        <package name="%s" epoch="%s" version="%s" release="%s" arch="%s">'
-            % (escape(name), escape(epoch), escape(version), escape(release), escape(arch))
-        )
-        lines.append('          <filename>%s</filename>' % (escape(filename),))
-        lines.append('        </package>')
+        for name, epoch, pkg_version, pkg_release, arch, filename in pkgs:
+            lines.append(
+                '        <package name="%s" epoch="%s" version="%s" release="%s" arch="%s">'
+                % (escape(name), escape(epoch), escape(pkg_version), escape(pkg_release), escape(arch))
+            )
+            lines.append('          <filename>%s</filename>' % (escape(filename),))
+            lines.append('        </package>')
         lines.append('      </collection>')
         lines.append('    </pkglist>')
         lines.append('  </update>')
