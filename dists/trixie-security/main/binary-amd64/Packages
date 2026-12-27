@@ -12,11 +12,11 @@ Conflicts: python3-univention-domain-join
 Breaks: univention-domain-join (<< 1:0~), univention-domain-join-cli (<< 1:0~)
 Replaces: python3-univention-domain-join
 Filename: pool/trixie-security/python3-univention-domain-join-expanded_1.0.16_all.deb
-Size: 62904
-MD5sum: ea77f51c8d3f3e9a749c070bb2e7fc85
-SHA1: a29d5f600190c37f6353ba217ed295e16e10bc66
-SHA256: 8366fb445a3e727d4513116adb1613ca8808b2a1d6ee8380129faac6249f25bb
-SHA512: ef9ad881589554fc680f3bd1eb740bc13458a0c4b6eaa80a7a1e533e4f37f118fb4d52053bf79e51206db1c65b9e4b12200dda8f16488b9d198e6f9dae9c04e5
+Size: 62880
+MD5sum: 35fa59807de38b9c5574765e9489ed91
+SHA1: c63187528fb3bc4565d9e9e79e6226458e37d073
+SHA256: ce8a583b0d1198e939dd0095fc09e8e190c9da32f052090e594ec0672d46e566
+SHA512: 7e5b9d275e05f31655d6f5e0cad31275a7cb21ecf1b5251c57e480b80c79fa94ff804d234064f7afa8a12cdac1ef0043bae68d5f8f1e0865437c7c39d51cf265
 Description: Python modules used by univention-domain-join-expanded
  This package contains the join engine, the configuration/state schema and the
  command line interface of Univention Domain Join Expanded.
@@ -37,10 +37,10 @@ Breaks: univention-domain-join (<< 1:0~)
 Replaces: univention-domain-join-cli
 Filename: pool/trixie-security/univention-domain-join-expanded-cli_1.0.16_all.deb
 Size: 1836
-MD5sum: 3740f5170a5a1a950433dc0b6a004022
-SHA1: 99e0d078b6ecf910029737e1007dbe0cdc1046fd
-SHA256: 6fc918e3c856caf3fef770d4b5ee65587dee8a010b9da122f15fdba046bacbf2
-SHA512: 4bd58cfa22ed976b0ef748558e5efe9b00484095cc2cde40eb9983d422b30af8c2f4ba97ee32ca4a674b84f7e9c6bed5275f19574abceb301d4ce86f1dff969a
+MD5sum: 4c685a365a57cc2e8bf95098e077355f
+SHA1: 2577b87bbf9ea1998c1863be6f255468db4896bd
+SHA256: 021114bdd533aedb717aa0c6da6b4de31e9226c39848e567a757f62fee016b2b
+SHA512: 8186126bbd785eb3565d9b3a8487d91a875ba9c9b003f8e302f5329ae0af0d4fff1f701805690e2da9333da4c0e2a5aec7b782abfa485bd5275e8d80f8b36227
 Description: Join a Linux client into an UCS domain (command line)
  This tool performs all steps necessary for joining a Linux computer into an
  UCS domain. It is non-interactive and driven by a configuration file.
@@ -59,11 +59,11 @@ Depends: python3-univention-domain-join-expanded (>= 1:1.0.16), univention-domai
 Conflicts: univention-domain-join
 Replaces: univention-domain-join
 Filename: pool/trixie-security/univention-domain-join-expanded-gui_1.0.16_all.deb
-Size: 3208
-MD5sum: a3be48f230a49b7bca1005524a1a0296
-SHA1: 1684ed9472e4c92e79b4163e3be137e6eb985cca
-SHA256: 0bca36a9b4ddc1d5dc3de1849e3e7d339055f60f69e8178a9384b8c7538e92c7
-SHA512: f585581a1c211abe7844513b5b907199047c4e6fc380b71da4ced631b2e3ac6b0c8fb39e280ca6ebcfcaa30571799bf0e5629c739df0e216014fa14fd361b28c
+Size: 3200
+MD5sum: ed6e26a2f239535398fae2de77f29dae
+SHA1: 606560231c14a7580381c849620c6d6ffa4ce203
+SHA256: 292fe944a1c15315da1182b446a1f8d1f146067cb630954dbedd05fe93f32694
+SHA512: 413f92dbcdda1ed7a33c465c3c7da2d551aa4cb99be08094a134080e50e59693e8372899e1e9bd79cf1d900c60663f39c194126184eb7343cc42a37ef53d5485
 Description: Join a Linux client into an UCS domain (graphical user interface)
  This package contains the Qt based graphical user interface of Univention
  Domain Join Expanded. It runs unprivileged and elevates through pkexec.
@@ -77,11 +77,11 @@ Maintainer: Univention GmbH <packages@univention.de>
 Installed-Size: 10
 Depends: python3-univention-domain-join-expanded (>= 1:1.0.16), univention-domain-join-expanded-cli (>= 1:1.0.16), dialog, python3 (>= 3.9)
 Filename: pool/trixie-security/univention-domain-join-expanded-tui_1.0.16_all.deb
-Size: 1664
-MD5sum: 3ac16cade4532ba230c19d4d807a4bf2
-SHA1: bfcdceb14024b06a35d8ea03e164151a5bff172d
-SHA256: e7fcee3a7bbd8e9680bfb102b6f1e6893c74d39c29c87cd00b869be4b275fd01
-SHA512: 96f630310059df14eb2a0db9f988e70b88154874cb78692b31d2457b471d0562de9c97720cf89c421557e67ccb8b0d6eec6194faa8d37765dfe9eac5e119eef4
+Size: 1660
+MD5sum: b113bf485f51d2254888cc06813df0d0
+SHA1: bdd4e7885ab43fb520b45863b2d01c82a7b691dd
+SHA256: f2864116c009a83c4f31134823d6c65f98e660eddc5451b35570fdab79d1250f
+SHA512: 7c5d8816f299b8d3351877ce90026c39da9e12ca70c153d814295945d944de7b052c251b086ee72a045c56893e9125b907ca2d0bf8393e2d99cfa8a84f625c60
 Description: Join a Linux client into an UCS domain (text user interface)
  This package contains the dialog/whiptail based text user interface of
  Univention Domain Join Expanded.
