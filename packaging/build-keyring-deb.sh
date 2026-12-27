@@ -70,6 +70,7 @@ cat > "$pkgroot/DEBIAN/postinst" <<POSTINST
 set -e
 
 SOURCES=/etc/apt/sources.list.d/domain-join-expanded.sources
+UU_CONF=/etc/apt/apt.conf.d/52univention-domain-join-security
 KEYRING=$KEYRING_PATH
 REPO_URL='$REPO_URL'
 SUPPORTED='$DISTS'
@@ -89,6 +90,22 @@ detect_codename() {
     printf '%s\n' ''
 }
 
+# Return success when the publisher has a <codename>-security suite, so we never
+# add an apt source apt cannot fetch. With no HTTP client available we trust the
+# pipeline: every supported codename that has a security release publishes one.
+have_security_suite() {
+    url="\$REPO_URL/dists/\$1-security/Release"
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsI --max-time 8 "\$url" >/dev/null 2>&1
+        return \$?
+    fi
+    if command -v wget >/dev/null 2>&1; then
+        wget -q --spider --timeout=8 "\$url" >/dev/null 2>&1
+        return \$?
+    fi
+    return 0
+}
+
 case "\$1" in
     configure)
         codename="\$(detect_codename)"
@@ -104,14 +121,27 @@ case "\$1" in
             echo "domain-join-expanded-keyring: '\$codename' is not a supported suite (\$SUPPORTED); not adding the apt source." >&2
             exit 0
         fi
+        # Enable the security pocket too, so unattended-upgrades and monitoring
+        # (e.g. Checkmk) can classify security releases as such.
+        suites="\$codename"
+        if have_security_suite "\$codename"; then
+            suites="\$suites \$codename-security"
+        fi
         cat > "\$SOURCES" <<EOF
 Types: deb
 URIs: \$REPO_URL
-Suites: \$codename
+Suites: \$suites
 Components: main
 Signed-By: \$KEYRING
 EOF
         chmod 0644 "\$SOURCES"
+        # Teach unattended-upgrades to treat the security pocket as security.
+        case " \$suites " in
+            *" \$codename-security "*)
+                printf '%s\n' "Unattended-Upgrade::Origins-Pattern { \"Univention Domain Join Expanded:\$codename-security\"; };" > "\$UU_CONF"
+                chmod 0644 "\$UU_CONF"
+                ;;
+        esac
         ;;
     abort-upgrade|abort-remove|abort-deconfigure)
         ;;
@@ -127,6 +157,7 @@ set -e
 case "$1" in
     remove|purge)
         rm -f /etc/apt/sources.list.d/domain-join-expanded.sources
+        rm -f /etc/apt/apt.conf.d/52univention-domain-join-security
         ;;
 esac
 exit 0
